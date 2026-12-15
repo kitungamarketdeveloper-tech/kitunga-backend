@@ -119,6 +119,7 @@ model CustomerProfile {
   firstName String?
   lastName String?
   displayName String?
+  email String?
   businessName String?
   businessType String?
   language String @default("fr")
@@ -133,11 +134,17 @@ model CustomerAddress {
   customerId String
   customer CustomerProfile @relation(fields: [customerId], references: [userId], onDelete: Cascade)
   label String
+  city String?
   commune String
+  neighborhood String?
   street String
+  parcelNumber String?
+  recipientName String?
+  recipientPhone String?
+  instructions String?
   landmark String?
-  latitude Float
-  longitude Float
+  latitude Float?
+  longitude Float?
   isDefault Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

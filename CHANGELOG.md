@@ -1,3 +1,10 @@
+# 0.3.0-alpha.12 — Profils et adresses Market
+
+- Nom affiché modifiable, identité personnelle et email de contact facultatifs ; mise à jour non destructive et invalidation B2B si changement d'organisation.
+- Carnet d'adresses enrichi : ville, commune, quartier, avenue/rue, parcelle, destinataire, téléphone et instructions. GPS facultatif par paire ; signalement des anciennes adresses incomplètes.
+- Lecture individuelle, contrôles de propriété, adresse par défaut conservée et helper d'instantané de livraison pour le futur checkout.
+- Migration additive, tests de politique et documentation. CI à confirmer.
+
 # 0.3.0-alpha.11 — Users, RBAC et sessions
 
 - Répertoire enrichi des identités, recherche et filtre de statut.

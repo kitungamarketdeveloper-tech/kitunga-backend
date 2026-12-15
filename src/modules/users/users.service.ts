@@ -7,7 +7,7 @@ import { can, type Permission, type Role } from '../roles/permissions';
 import { SessionQueryDto,type ListUsersDto,type LoginEventQueryDto } from './users.dto';
 import { accountStatus,sessionStatus } from '../auth/session.policy';
 import type { AuthRequest } from '../auth/auth.guard';
-const select={id:true,phone:true,role:true,active:true,superAdmin:true,createdAt:true,updatedAt:true,permissions:{select:{permission:true}},passwordHash:true,customerProfile:{select:{displayName:true,firstName:true,lastName:true,businessName:true}},farmerIdentity:{select:{firstName:true,lastName:true,farmName:true}},riderIdentity:{select:{firstName:true,lastName:true,employeeCode:true,activatedAt:true}},adminIdentity:{select:{firstName:true,lastName:true,email:true,activatedAt:true}},sessions:{where:{lastSeenAt:{not:null}},orderBy:{lastSeenAt:'desc'},take:1,select:{lastSeenAt:true}}} satisfies Prisma.UserSelect;
+const select={id:true,phone:true,role:true,active:true,superAdmin:true,createdAt:true,updatedAt:true,permissions:{select:{permission:true}},passwordHash:true,customerProfile:{select:{displayName:true,firstName:true,lastName:true,businessName:true,email:true}},farmerIdentity:{select:{firstName:true,lastName:true,farmName:true}},riderIdentity:{select:{firstName:true,lastName:true,employeeCode:true,activatedAt:true}},adminIdentity:{select:{firstName:true,lastName:true,email:true,activatedAt:true}},sessions:{where:{lastSeenAt:{not:null}},orderBy:{lastSeenAt:'desc'},take:1,select:{lastSeenAt:true}}} satisfies Prisma.UserSelect;
 type DirectoryUser=Prisma.UserGetPayload<{select:typeof select}>;
 function directory(row:DirectoryUser){const {passwordHash,sessions,...safe}=row;return {...safe,status:accountStatus(row),lastActivityAt:sessions[0]?.lastSeenAt??null};}
 const sessionSelect={id:true,createdAt:true,lastSeenAt:true,originIp:true,userAgent:true,expiresAt:true,revokedAt:true,mfaVerifiedAt:true} satisfies Prisma.SessionSelect;
@@ -22,7 +22,7 @@ export class UsersService {
     if(q.status==='SUSPENDED')filters.push({active:false});
     if(q.status==='ACTIVE')filters.push({active:true,NOT:pending});
     if(q.status==='PENDING_ACTIVATION')filters.push({active:true,...pending});
-    if(contains)filters.push({OR:[{phone:{contains:s}},{customerProfile:{is:{OR:[{displayName:contains},{firstName:contains},{lastName:contains},{businessName:contains}]}}},{farmerIdentity:{is:{OR:[{firstName:contains},{lastName:contains},{farmName:contains}]}}},{riderIdentity:{is:{OR:[{firstName:contains},{lastName:contains},{employeeCode:contains}]}}},{adminIdentity:{is:{OR:[{firstName:contains},{lastName:contains},{email:contains}]}}}]});
+    if(contains)filters.push({OR:[{phone:{contains:s}},{customerProfile:{is:{OR:[{displayName:contains},{firstName:contains},{lastName:contains},{businessName:contains},{email:contains}]}}},{farmerIdentity:{is:{OR:[{firstName:contains},{lastName:contains},{farmName:contains}]}}},{riderIdentity:{is:{OR:[{firstName:contains},{lastName:contains},{employeeCode:contains}]}}},{adminIdentity:{is:{OR:[{firstName:contains},{lastName:contains},{email:contains}]}}}]});
     const where:Prisma.UserWhereInput={role:q.role,phone:q.phone?{contains:q.phone}:undefined,AND:filters};
     const [items,total]=await this.db.$transaction([this.db.user.findMany({where,select,orderBy:[{createdAt:'desc'},{id:'asc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.user.count({where})]);
     return {items:items.map(directory),total,page:q.page,limit:q.limit};

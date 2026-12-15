@@ -11,8 +11,9 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 07 | Auth Admin/MFA/Email | Implémenté alpha.8, Backend CI #4 réussie |
 | 08 | Récupération, changement de téléphone Market/Farmer et changement des secrets | Implémenté alpha.9, Backend CI #5 réussie |
 | 09 | PIN financier Farmer et adaptateur SMS Twilio | Implémenté alpha.10, Backend CI #6 réussie |
-| 10 | Users/RBAC/sessions, registre de connexion | Implémenté alpha.11, CI à vérifier |
-| 11–17 | Customers/adresses, organisations, Farmer, Rider/disponibilité, Media, KYC multipièces, destinations Mobile Money | À enrichir |
+| 10 | Users/RBAC/sessions, registre de connexion | Implémenté alpha.11, Backend CI #7 réussie |
+| 11 | Profils acheteurs, contacts et adresses de livraison | Implémenté alpha.12, CI à vérifier |
+| 12–17 | Organisations, Farmer, Rider/disponibilité, Media, KYC multipièces, destinations Mobile Money | À enrichir |
 | 18–23 | Catégories/unités, catalogue, stock, pricing, recherche/accueil, favoris | À enrichir (Inventory déjà rédigé) |
 | 24–25 | Panier, checkout et commandes | À faire |
 | 26–32 | Géolocalisation/collecte, zones, préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
@@ -21,4 +22,4 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 11 profils clients et adresses de livraison. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 12 organisations et grossistes B2B. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

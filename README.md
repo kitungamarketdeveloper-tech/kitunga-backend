@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.9 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.10 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -37,7 +37,7 @@ Les tests HTTP utilisent des dépendances simulées. Le contrôle réel des serv
 
 Voir [guide de déploiement](docs/deployment/dokploy.md). Ne pas utiliser les identifiants d'exemple en production. Le mode paiement simulé est interdit en production ; aucun connecteur réel n'existe encore.
 
-## Transition alpha.9
+## Transition alpha.10
 
 Voir [Authentification Market](docs/security/market-auth.md). Les connexions PIN non-CUSTOMER sont désormais désactivées ; le parcours [Farmer](docs/security/farmer-auth.md) utilise désormais un mot de passe. Le parcours [Rider](docs/security/rider-auth.md) exige un provisionnement administratif préalable. Le parcours [Admin](docs/security/admin-auth.md) exige e-mail, mot de passe et TOTP. [Sécurité du compte](docs/security/account-security.md) : modification des secrets, double vérification SMS du changement de téléphone Market/Farmer. Cette version intermédiaire ne doit pas être déployée en production.
 
@@ -46,7 +46,7 @@ Voir [Authentification Market](docs/security/market-auth.md). Les connexions PIN
 Voir [roadmap](docs/roadmap.md). Les étapes 1–3 sont amorcées ; leur validation reste en attente de l'installation et des tests complets.
 
 ## Auth (0.2.0-alpha.1)
-Generate `AUTH_JWT_SECRET` and `AUTH_PEPPER` separately (`openssl rand -hex 32` twice), then set them in `.env` or Dokploy. See `docs/security/auth.md`. SMS is disabled until an actual provider is integrated. The mock is test-only and does not expose OTPs.
+Generate `AUTH_JWT_SECRET` and `AUTH_PEPPER` separately (`openssl rand -hex 32` twice), then set them in `.env` or Dokploy. See `docs/security/auth.md`. SMS uses Twilio when configured; see [SMS and financial PIN](docs/security/financial-pin.md). The mock is test-only and does not expose OTPs.
 
 ### Administration des comptes (v0.2.0-alpha.3)
 
@@ -69,3 +69,6 @@ Voir [documentation Inventory](docs/inventory.md).
 
 ### Tarification
 Voir [documentation Pricing](docs/pricing.md).
+
+### Sécurité financière Farmer
+Voir [PIN financier et Twilio](docs/security/financial-pin.md). Aucun retrait réel n'est exécuté à cette étape.

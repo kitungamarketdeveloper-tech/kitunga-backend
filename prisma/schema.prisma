@@ -24,6 +24,9 @@ model User {
   adminIdentity AdminIdentity?
   adminChallenges AdminChallenge[]
   phoneChange PhoneChange?
+  financialPin FinancialPin?
+  financialPinChallenge FinancialPinChallenge?
+  financialAuthorizations FinancialAuthorization[]
   role String @default("CUSTOMER")
   active Boolean @default(true)
   createdAt DateTime @default(now())
@@ -421,4 +424,42 @@ model PhoneChange {
  lockedUntil DateTime?
  @@index([expiresAt])
  @@map("phone_changes")
+}
+
+model FinancialPin {
+ userId String @id
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ hash String
+ attempts Int @default(0)
+ lockedUntil DateTime?
+ protectedUntil DateTime?
+ updatedAt DateTime @updatedAt
+ @@map("financial_pins")
+}
+model FinancialPinChallenge {
+ userId String @id
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ sessionId String
+ phone String
+ purpose String
+ otpHash String
+ expiresAt DateTime
+ attempts Int @default(0)
+ lockedUntil DateTime?
+ @@map("financial_pin_challenges")
+}
+model FinancialAuthorization {
+ id String @id @default(uuid())
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ sessionId String
+ tokenHash String @unique
+ intentId String
+ destinationId String
+ amountMinor BigInt
+ currency String
+ expiresAt DateTime
+ consumedAt DateTime?
+ @@index([userId,expiresAt])
+ @@map("financial_authorizations")
 }

@@ -31,7 +31,7 @@ export class UsersService {
       return tx.user.findUniqueOrThrow({where:{id:targetId},select});
     });
   }
-  private async revoke(tx:Prisma.TransactionClient,id:string){await tx.session.updateMany({where:{userId:id,revokedAt:null},data:{revokedAt:new Date()}});}
+  private async revoke(tx:Prisma.TransactionClient,id:string){await tx.financialPinChallenge.deleteMany({where:{userId:id}});await tx.financialAuthorization.deleteMany({where:{userId:id,consumedAt:null}});await tx.session.updateMany({where:{userId:id,revokedAt:null},data:{revokedAt:new Date()}});}
   status(actor:string,id:string,active:boolean,reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
     if(target.role==='ADMIN'&&!principal.superAdmin)throw new ForbiddenException();
     await tx.user.update({where:{id},data:{active}});if(!active){await tx.pinRecovery.deleteMany({where:{userId:id}});await tx.farmerChallenge.deleteMany({where:{phone:target.phone}});await tx.riderChallenge.deleteMany({where:{phone:target.phone}});await tx.adminChallenge.deleteMany({where:{userId:id}});await tx.phoneChange.deleteMany({where:{userId:id}});await this.revoke(tx,id);}
@@ -49,6 +49,7 @@ export class UsersService {
     await tx.farmerChallenge.deleteMany({where:{phone:target.phone}});
     await tx.farmerLoginAttempt.deleteMany({where:{phone:target.phone}});
     await tx.phoneChange.deleteMany({where:{userId:id}});
+    await tx.financialPin.deleteMany({where:{userId:id}});
     // A former Market PIN must not become usable again after a role round trip.
     await tx.user.update({where:{id},data:{role,passwordHash:null,pinHash:await argon2.hash(newSecret(),{type:argon2.argon2id})}});await this.revoke(tx,id);
     return {action:'USER_ROLE',details:{before:target.role,after:role}};

@@ -1,3 +1,11 @@
+# 0.3.0-alpha.10 — PIN financier et Twilio SMS
+
+- Adaptateur Twilio Programmable Messaging HTTP, configuration Docker, limites globales et par destinataire, erreurs masquées.
+- PIN Farmer indépendant, création/récupération avec mot de passe et OTP, changement et verrouillage.
+- Autorisation de retrait à usage unique liée à la session, au montant, à la devise, à l'intention et à la destination ; consommation interne transactionnelle préparée.
+- Protection de 24 h après récupération ou modification sensible du compte ; invalidation des autorisations. Aucun paiement réel.
+- Migration additive, tests de politique et tests HTTP Twilio simulés.
+
 # 0.3.0-alpha.9 — Sécurité du compte
 
 - Changement de téléphone Market/Farmer avec secret actuel et double OTP, lié à la session et au numéro cible.

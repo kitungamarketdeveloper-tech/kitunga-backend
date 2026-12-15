@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../src/database/prisma.service';
+import { FavoritesService } from '../src/modules/customers/favorites.service';
+import { FavoritesQuery } from '../src/modules/customers/favorites.dto';
 import { MarketSearchService } from '../src/modules/catalog/market-search.service';
 import { MarketQuery } from '../src/modules/catalog/market-query.dto';
 import { PricingService } from '../src/modules/pricing/pricing.service';
@@ -104,6 +106,33 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const admin=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'ci-only',role:'ADMIN',superAdmin:true}});
   await market.featured(admin.id,a,1);expect((await market.list(q,true)).items.map(p=>p.id)).toEqual([a]);
   await db.product.update({where:{id:a},data:{blocked:true,active:false}});expect((await market.list(q,true)).total).toBe(0);
+ },20000);
+ it('synchronizes favorites by account, supports idempotent changes and masks blocked products',async()=>{
+  const favorites=new FavoritesService(db),pricing=new PricingService(db),id=await product(30);
+  async function buyer(){
+   const u=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'ci-only',role:'CUSTOMER',customerProfile:{create:{displayName:'Favorite buyer'}}}});
+   const session=await db.session.create({data:{userId:u.id,expiresAt:new Date(Date.now()+600000)}});
+   return {userId:u.id,role:u.role,phone:u.phone,sessionId:session.id};
+  }
+  const a=await buyer(),b=await buyer(),other=await db.session.create({data:{userId:a.userId,expiresAt:new Date(Date.now()+600000)}});
+  const a2={...a,sessionId:other.id};
+  await pricing.saveMany(id,farmerId,[{segment:'B2C',currency:'USD',saleUnit:'KG',stockPerSale:1,tiers:[{minQuantity:1,unitAmount:'200'}]},{segment:'B2B',currency:'USD',saleUnit:'SAC',stockPerSale:20,tiers:[{minQuantity:2,unitAmount:'4000'}]}]);
+  const saved=await Promise.all([favorites.add(a,id),favorites.add(a2,id)]);
+  expect(saved[0].createdAt).toEqual(saved[1].createdAt);
+  expect(await db.customerFavorite.count({where:{customerId:a.userId}})).toBe(1);
+  expect((await favorites.status(a2,[id])).items).toEqual([{productId:id,favorite:true}]);
+  expect((await favorites.status(b,[id])).items).toEqual([{productId:id,favorite:false}]);
+  const q=new FavoritesQuery();
+  expect((await favorites.list(a,q)).items[0]).toMatchObject({productId:id,status:'AVAILABLE',purchasable:true,product:{displayPrice:'200'}});
+  expect((await favorites.list(a,{...q,segment:'B2B'})).items[0]).toMatchObject({productId:id,status:'OUT_OF_STOCK',purchasable:false,segmentEligible:false,product:{displayPrice:'4000'}});
+  expect((await favorites.list(a,{...q,currency:'CDF'})).items[0]).toMatchObject({status:'NO_OFFER',product:{displayPrice:null}});
+  await db.product.update({where:{id},data:{active:false,blocked:true}});
+  expect((await favorites.list(a,q)).items[0]).toMatchObject({productId:id,status:'UNAVAILABLE',product:null});
+  await expect(favorites.add(b,id)).rejects.toThrow('Produit indisponible');
+  await favorites.remove(b,id);expect((await favorites.list(a,q)).total).toBe(1);
+  await favorites.remove(a2,id);await favorites.remove(a,id);expect((await favorites.list(a,q)).total).toBe(0);
+  await db.session.update({where:{id:a.sessionId},data:{revokedAt:new Date()}});
+  await expect(favorites.status(a,[id])).rejects.toThrow();
  },20000);
  it('masks products after KYC revision changes but allows releasing existing reservations',async()=>{
   const id=await product(10),ref=randomUUID();await svc.reserve(id,ref,2,future());

@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.23 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.24 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -105,3 +105,6 @@ Voir [Pricing](docs/pricing.md) : plusieurs capacités d'un même emballage, dev
 
 ### Recherche et accueil Market
 Voir [Market discovery](docs/market-discovery.md).
+
+### Favoris Market
+Voir [favoris](docs/favorites.md).

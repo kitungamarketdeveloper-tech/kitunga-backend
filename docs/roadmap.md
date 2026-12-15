@@ -23,8 +23,8 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 19 | Catalogue, galerie et publication KYC | Implémenté alpha.20, CI #16 réussie |
 | 20 | Stock, ajustements idempotents et réservations transactionnelles | Implémenté alpha.21 ; CI #17 : migration Admin bloquante corrigée alpha.22, migrations et tests PostgreSQL validés par CI #18 |
 | 21 | Conditionnements multiples, tarifs et devis groupés | Implémenté alpha.22, CI #18 réussie |
-| 22 | Recherche, filtres et accueil Market | Implémenté alpha.23, CI à vérifier ; popularité transactionnelle à compléter après commandes |
-| 23 | Favoris | À faire |
+| 22 | Recherche, filtres et accueil Market | Implémenté alpha.23, CI #19 réussie ; popularité transactionnelle à compléter après commandes |
+| 23 | Favoris Market par compte | Implémenté alpha.24, CI à vérifier |
 | 24–25 | Panier, checkout et commandes | À faire |
 | 26–32 | Géolocalisation/collecte, zones, préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
 | 33–40 | Ledger, wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
@@ -32,4 +32,4 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 23 favoris Market. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 24 panier d'achat. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

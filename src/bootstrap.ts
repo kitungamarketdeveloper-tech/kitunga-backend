@@ -10,7 +10,7 @@ export function configureApp(app: INestApplication, env: Environment) {
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.useGlobalFilters(new HttpExceptionFilter());
   if (env.swaggerEnabled) {
-    const config = new DocumentBuilder().setTitle('Kitunga Market API').setDescription('API centrale Kitunga').setVersion('0.3.0-alpha.23').addBearerAuth().build();
+    const config = new DocumentBuilder().setTitle('Kitunga Market API').setDescription('API centrale Kitunga').setVersion('0.3.0-alpha.24').addBearerAuth().build();
     SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, config));
   }
 }

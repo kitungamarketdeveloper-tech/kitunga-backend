@@ -1,3 +1,9 @@
+# 0.3.0-alpha.24 — Favoris Market
+
+- Favoris privés persistants par client et produit, communs B2C/B2B, mutations idempotentes, limite 500.
+- Liste paginée avec offres par contexte, disponibilité/MOQ et éligibilité B2B distinctes ; masquage des détails des produits non publics, retrait toujours possible.
+- Lecture groupée des états favoris, migration additive, tests de politique et intégration PostgreSQL. CI à confirmer.
+
 # 0.3.0-alpha.23 — Recherche et accueil Market
 
 - Recherche publique multi-termes insensible aux accents français, filtres d'offres, disponibilité par MOQ, pagination et tri déterministes.

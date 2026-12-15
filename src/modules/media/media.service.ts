@@ -5,6 +5,7 @@ import { StorageService } from './storage.service';
 import { allowedRole, validFile,MEDIA_QUOTA_BYTES, type Purpose } from './media.policy';
 import type { AuthRequest } from '../auth/auth.guard';
 import { can } from '../roles/permissions';
+import { optimizeImage } from './image-optimization';
 export type UploadFile={buffer:Buffer;mimetype:string;size:number};
 const view={id:true,purpose:true,mime:true,size:true,createdAt:true} as const;
 @Injectable()
@@ -13,19 +14,21 @@ export class MediaService {
  async upload(identity:AuthRequest['identity'],purpose:Purpose,file:UploadFile|undefined){
   if(!allowedRole(identity.role,purpose))throw new ForbiddenException();
   if(!file||!validFile(purpose,file.buffer,file.mimetype))throw new BadRequestException('Format ou taille de fichier invalide');
-  const id=randomUUID(),key=`${purpose.toLowerCase()}/${id}`,bucket=this.storage.bucket(purpose);
+  const normalized=await optimizeImage(purpose,file.buffer,file.mimetype);
+  const id=randomUUID(),key=`${purpose.toLowerCase()}/${id}${normalized.mime==='image/webp'?'.webp':''}`,bucket=this.storage.bucket(purpose);
   // Reserve metadata before the external write so abandoned objects can be reconciled.
   await this.db.$transaction(async tx=>{
    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended('kitunga:access-admin',0))`;
    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`media:${identity.userId}`},0))`;
    const u=await tx.user.findUnique({where:{id:identity.userId},include:{permissions:true}});
-   if(!u?.active||u.role!==identity.role||!allowedRole(u.role,purpose)||(['CATEGORY','BANNER'].includes(purpose)&&!can(u,'catalog.manage')))throw new ForbiddenException();
+   if(!u?.active||u.role!==identity.role||!allowedRole(u.role,purpose)||(['CATEGORY','BANNER'].includes(purpose)&&!can(u,'catalog.manage'))||(purpose==='OPERATOR_LOGO'&&!can(u,'payment.operators.manage')))throw new ForbiddenException();
+   if(purpose==='KYC'&&u.role==='CUSTOMER'&&!await tx.customerProfile.findFirst({where:{userId:u.id,businessName:{not:null},businessType:{not:null}}}))throw new ForbiddenException('Déclarer une organisation');
    if(await tx.media.count({where:{ownerId:identity.userId,status:{not:'DELETED'}}})>=100)throw new ConflictException('Quota de fichiers atteint');
-   const volume=await tx.media.aggregate({where:{ownerId:identity.userId,status:{not:'DELETED'}},_sum:{size:true}});if((volume._sum.size??0)+file.buffer.length>MEDIA_QUOTA_BYTES)throw new ConflictException('Quota volumétrique atteint');
+   const volume=await tx.media.aggregate({where:{ownerId:identity.userId,status:{not:'DELETED'}},_sum:{size:true}});if((volume._sum.size??0)+normalized.buffer.length>MEDIA_QUOTA_BYTES)throw new ConflictException('Quota volumétrique atteint');
    if(await tx.media.count({where:{ownerId:identity.userId,status:'PENDING'}})>=3)throw new ConflictException('Trop de transferts en attente');
-   await tx.media.create({data:{id,ownerId:identity.userId,purpose,bucket,key,mime:file.mimetype,size:file.buffer.length,sha256:createHash('sha256').update(file.buffer).digest('hex'),status:'PENDING'}});
+   await tx.media.create({data:{id,ownerId:identity.userId,purpose,bucket,key,mime:normalized.mime,size:normalized.buffer.length,sha256:createHash('sha256').update(normalized.buffer).digest('hex'),status:'PENDING'}});
   });
-  await this.storage.put(bucket,key,file.buffer,file.mimetype);
+  await this.storage.put(bucket,key,normalized.buffer,normalized.mime);
   const ready=await this.db.media.updateMany({where:{id,status:'PENDING'},data:{status:'READY'}});
   if(ready.count!==1){await this.storage.remove(bucket,key);throw new ConflictException('Transfert expiré');}
   return this.db.media.findUniqueOrThrow({where:{id},select:view});
@@ -49,6 +52,7 @@ export class MediaService {
    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`media:${ownerId}`},0))`;
    const row=await tx.media.findFirst({where:{id,ownerId,status:{in:['READY','DELETING']}}});if(!row)throw new NotFoundException();
    if(row.purpose==='KYC')throw new ConflictException('Pièce KYC soumise à conservation administrative');
+   if(await tx.mobileMoneyOperator.count({where:{logoId:id}}))throw new ConflictException('Logo opérateur associé');
    if(await tx.mediaBinding.count({where:{mediaId:id}}))throw new ConflictException('Média associé à une publication ou un profil');
    if(await tx.productImage.count({where:{mediaId:id}}))throw new ConflictException('Image associée à un produit');
    await tx.media.updateMany({where:{id,ownerId,status:'READY'},data:{status:'DELETING'}});return row;

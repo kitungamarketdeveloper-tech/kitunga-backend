@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { can } from '../roles/permissions';
 import { calculate,validateTiers } from './pricing.policy';
+import { businessDocumentsApproved } from '../customers/business-documents.policy';
 import { eligibleB2B,reviewDecision } from '../customers/business.policy';
 import type { PriceDto,PriceQuery,QuoteDto,ApprovalDto } from './pricing.dto';
 type Tx=Prisma.TransactionClient;
@@ -26,6 +27,10 @@ export class PricingService {
   if(!p)throw new NotFoundException();
   if(dto.reason.trim().length<5)throw new BadRequestException('Motif obligatoire');
   let status:string;try{status=reviewDecision(p,p.pricingApproval,dto.requestId,dto.approved);}catch{throw new ConflictException('Dossier obsolète ou décision non autorisée');}
+  if(status==='APPROVED'){
+   const dossier=await tx.businessDossier.findFirst({where:{id:dto.requestId,customerId:id,revision:p.businessRevision},include:{documents:{include:{media:{select:{ownerId:true,purpose:true,status:true}}}}}});
+   if(!dossier||!businessDocumentsApproved(dossier.documents)||dossier.documents.some(d=>d.media.ownerId!==id||d.media.purpose!=='KYC'||d.media.status!=='READY'))throw new ConflictException('Justificatifs professionnels non approuvés');
+  }
   const approval=await tx.businessPricingApproval.update({where:{customerId:id},data:{approved:status==='APPROVED',status,reason:dto.reason.trim(),reviewedAt:new Date(),reviewedBy:actor}});
   await tx.accessAudit.create({data:{actorId:actor,targetId:id,action:'B2B_PRICING_APPROVAL',details:{status,requestId:dto.requestId,revision:p.businessRevision,reason:dto.reason.trim()}}});
   return approval;

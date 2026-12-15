@@ -17,8 +17,8 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 13 | Profil Farmer et lieu de collecte | Implémenté alpha.14, Backend CI #10 réussie |
 | 14 | Profils Rider, disponibilité et localisation | Implémenté alpha.15, Backend CI #11 réussie |
 | 15 | Media, Contabo S3, liaisons et nettoyage | Implémenté alpha.16, Backend CI #12 réussie |
-| 16 | KYC multipièces Farmer/Rider et compléments | Implémenté alpha.17, CI à vérifier ; pièces B2B à compléter |
-| 17 | Destinations Mobile Money | À enrichir |
+| 16 | KYC multipièces Farmer/Rider et compléments | Farmer/Rider alpha.17, CI #13 réussie ; complément B2B alpha.18 à vérifier |
+| 17 | Destinations de reversement Mobile Money, logos et WebP | Implémenté alpha.18, CI à vérifier |
 | 18–23 | Catégories/unités, catalogue, stock, pricing, recherche/accueil, favoris | À enrichir (Inventory déjà rédigé) |
 | 24–25 | Panier, checkout et commandes | À faire |
 | 26–32 | Géolocalisation/collecte, zones, préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
@@ -27,4 +27,4 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 17 destinations Mobile Money ; complément documentaire B2B restant. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 18 catégories et unités. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

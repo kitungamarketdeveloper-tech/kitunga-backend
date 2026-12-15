@@ -5,7 +5,7 @@ describe('Farmer professional profile service',()=>{
  const id='farmer',identity={firstName:dto.firstName,lastName:dto.lastName,farmName:dto.farmName};
  function fixture(){
   const account={id,phone:'+243812345678',active:true,role:'FARMER',createdAt:new Date(),farmerIdentity:identity,partnerProfiles:[]};
-  const tx={$queryRaw:jest.fn().mockResolvedValue([]),user:{findUnique:jest.fn().mockResolvedValue(account),findFirst:jest.fn().mockResolvedValue(account)},partnerProfile:{findUnique:jest.fn().mockResolvedValue(null),upsert:jest.fn().mockResolvedValue({revision:1})},farmerIdentity:{upsert:jest.fn()},financialAuthorization:{deleteMany:jest.fn()},accessAudit:{create:jest.fn()},kycRequest:{findFirst:jest.fn().mockResolvedValue(null),updateMany:jest.fn()}};
+  const tx={$queryRaw:jest.fn().mockResolvedValue([]),user:{findUnique:jest.fn().mockResolvedValue(account),findFirst:jest.fn().mockResolvedValue(account)},partnerProfile:{findUnique:jest.fn().mockResolvedValue(null),upsert:jest.fn().mockResolvedValue({revision:1})},farmerIdentity:{upsert:jest.fn()},payoutChallenge:{deleteMany:jest.fn()},payoutDestination:{updateMany:jest.fn()},financialAuthorization:{deleteMany:jest.fn()},accessAudit:{create:jest.fn()},kycRequest:{findFirst:jest.fn().mockResolvedValue(null),updateMany:jest.fn()}};
   const db={...tx,$transaction:async(fn:(t:typeof tx)=>Promise<unknown>)=>fn(tx)};
   return {tx,svc:new PartnersService(db as unknown as PrismaService)};
  }

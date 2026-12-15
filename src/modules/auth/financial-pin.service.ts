@@ -6,6 +6,7 @@ import { AUTH_CONFIG,type AuthConfig } from './auth.config';
 import { digest,equalDigest,newOtp,newSecret } from './auth.crypto';
 import { AuthRateLimit } from './rate-limit.service';
 import { SmsSender } from './sms.service';
+import { destinationEligible } from '../payouts/payout.policy';
 import { farmerPasswordScope } from './farmer-auth.policy';
 import { financialPinScope,financialOtpScope,financialAmount,financialState,grantMatches } from './financial-pin.policy';
 import type { AuthRequest } from './auth.guard';
@@ -96,12 +97,17 @@ export class FinancialPinService {
    await tx.financialPinChallenge.deleteMany({where:{userId:i.userId}});await this.invalidate(tx,i.userId);await this.audit(tx,i.userId,'FINANCIAL_PIN_CHANGED');return 'ok';
   });if(result==='locked')throw locked();if(result!=='ok')throw invalid();
  }
+ private async assertDestination(tx:Prisma.TransactionClient,id:string,destinationId:string){
+  const p=await tx.partnerProfile.findUnique({where:{userId_role:{userId:id,role:'FARMER'}}});
+  const d=await tx.payoutDestination.findUnique({where:{id:destinationId},include:{operator:true}});
+  if(!p||!destinationEligible(d,id,p.revision,new Date())||!await tx.kycRequest.findFirst({where:{userId:id,role:'FARMER',revision:p.revision,status:'APPROVED',policyVersion:2}}))throw new ForbiddenException('Destination de retrait non éligible');
+ }
  async authorize(i:Identity,dto:FinancialAuthorizeDto,ip:string){
   await this.limit('authorize',i,ip,10);
   let amountMinor:bigint;try{amountMinor=financialAmount(dto.amountMinor);}catch{throw new BadRequestException('Montant invalide');}
   const token=newSecret();
   const result=await this.transaction(i,async tx=>{
-   await this.account(tx,i);const p=await tx.financialPin.findUnique({where:{userId:i.userId}});
+   await this.account(tx,i);await this.assertDestination(tx,i.userId,dto.destinationId);const p=await tx.financialPin.findUnique({where:{userId:i.userId}});
    if(p?.protectedUntil&&p.protectedUntil>new Date())throw new ForbiddenException('Opérations financières temporairement suspendues');
    const state=await this.verifyPin(tx,i.userId,dto.pin);if(state!=='ok')return state;
    await this.invalidate(tx,i.userId);
@@ -113,7 +119,7 @@ export class FinancialPinService {
  // then consume within the SAME transaction as reservation of funds, before wallet locks.
  async consumeInTransaction(tx:Prisma.TransactionClient,i:Identity,token:string,intent:Intent){
   if(i.role!=='FARMER')throw new ForbiddenException();
-  await this.lock(tx,i);await this.account(tx,i);
+  await this.lock(tx,i);await this.account(tx,i);await this.assertDestination(tx,i.userId,intent.destinationId);
   const p=await tx.financialPin.findUnique({where:{userId:i.userId}}),now=new Date();
   if(!p||(p.lockedUntil&&p.lockedUntil>now)||(p.protectedUntil&&p.protectedUntil>now))throw invalid();
   const row=await tx.financialAuthorization.findUnique({where:{tokenHash:this.hash('financial:withdrawal:authorization',token)}});

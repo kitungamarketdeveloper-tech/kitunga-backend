@@ -124,7 +124,8 @@ export class FarmerAuthService {
    await tx.user.update({where:{id:user.id},data:{passwordHash}});
    await tx.farmerChallenge.deleteMany({where:{phone,purpose:'RECOVERY'}});
    await tx.phoneChange.deleteMany({where:{userId:user.id}});
-   await tx.financialPinChallenge.deleteMany({where:{userId:user.id}});
+   await tx.payoutChallenge.deleteMany({where:{userId:user.id}});
+  await tx.financialPinChallenge.deleteMany({where:{userId:user.id}});
   await tx.financialAuthorization.deleteMany({where:{userId:user.id,consumedAt:null}});
   await tx.financialPin.updateMany({where:{userId:user.id},data:{protectedUntil:new Date(Date.now()+86400000)}});
    await tx.farmerLoginAttempt.deleteMany({where:{phone}});

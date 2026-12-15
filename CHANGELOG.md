@@ -1,3 +1,10 @@
+# 0.3.0-alpha.18 — Mobile Money, WebP et KYC B2B
+
+- Référentiel M-Pesa, Orange Money, Airtel Money avec logos administrables et compression WebP centralisée (originaux KYC préservés).
+- Destinations de retrait vérifiées par mot de passe, OTP et revue manuelle du titulaire ; délai de protection, contrôles d'autorisation et invalidation.
+- Complément documentaire B2B : justificatifs privés, examen individuel et verrouillage de l'approbation tarifaire.
+- Aucun décaissement réel ni appel FlexPaie. CI et intégration réelle à confirmer.
+
 # 0.3.0-alpha.17 — KYC multipièces
 
 - Dossiers Farmer/Rider versionnés, liste de justificatifs selon profil, revue individuelle et décision motivée.

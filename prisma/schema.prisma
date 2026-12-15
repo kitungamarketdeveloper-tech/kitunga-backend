@@ -26,6 +26,8 @@ model User {
   adminChallenges AdminChallenge[]
   phoneChange PhoneChange?
   financialPin FinancialPin?
+  payoutDestinations PayoutDestination[]
+  payoutChallenge PayoutChallenge?
   financialPinChallenge FinancialPinChallenge?
   financialAuthorizations FinancialAuthorization[]
   role String @default("CUSTOMER")
@@ -128,6 +130,7 @@ model CustomerProfile {
   businessNif String?
   businessRccm String?
   businessRevision Int @default(1)
+  businessDossiers BusinessDossier[]
   language String @default("fr")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -214,6 +217,8 @@ model Media {
  productImages ProductImage[]
  bindings MediaBinding[]
  kycDocuments KycDocument[]
+ operatorLogos MobileMoneyOperator[]
+ businessDocuments BusinessDocument[]
  purpose String
  bucket String
  key String @unique
@@ -568,4 +573,78 @@ model KycDocument {
  @@unique([requestId,mediaId])
  @@index([mediaId])
  @@map("kyc_documents")
+}
+
+model MobileMoneyOperator {
+ code String @id
+ name String
+ logoId String?
+ logo Media? @relation(fields:[logoId],references:[id],onDelete:Restrict)
+ active Boolean @default(true)
+ position Int
+ destinations PayoutDestination[]
+ updatedAt DateTime @updatedAt
+ @@map("mobile_money_operators")
+}
+model PayoutDestination {
+ id String @id @default(uuid())
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+ operatorCode String
+ operator MobileMoneyOperator @relation(fields:[operatorCode],references:[code],onDelete:Restrict)
+ phone String
+ holderName String
+ profileRevision Int
+ status String @default("PENDING")
+ phoneVerifiedAt DateTime
+ reviewedAt DateTime?
+ reviewedBy String?
+ reason String?
+ protectedUntil DateTime
+ createdAt DateTime @default(now())
+ @@index([userId,status])
+ @@map("payout_destinations")
+}
+model PayoutChallenge {
+ userId String @id
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ id String @unique
+ sessionId String
+ loginPhone String
+ operatorCode String
+ phone String
+ holderName String
+ profileRevision Int
+ otpHash String
+ expiresAt DateTime
+ attempts Int @default(0)
+ lockedUntil DateTime?
+ @@map("payout_challenges")
+}
+model BusinessDossier {
+ id String @id
+ customerId String
+ customer CustomerProfile @relation(fields:[customerId],references:[userId],onDelete:Restrict)
+ revision Int
+ snapshot Json
+ documents BusinessDocument[]
+ createdAt DateTime @default(now())
+ @@index([customerId,createdAt])
+ @@map("business_dossiers")
+}
+model BusinessDocument {
+ id String @id @default(uuid())
+ dossierId String
+ dossier BusinessDossier @relation(fields:[dossierId],references:[id],onDelete:Restrict)
+ mediaId String
+ media Media @relation(fields:[mediaId],references:[id],onDelete:Restrict)
+ kind String
+ status String @default("PENDING")
+ reason String?
+ reviewedBy String?
+ reviewedAt DateTime?
+ @@unique([dossierId,kind])
+ @@unique([dossierId,mediaId])
+ @@index([mediaId])
+ @@map("business_documents")
 }

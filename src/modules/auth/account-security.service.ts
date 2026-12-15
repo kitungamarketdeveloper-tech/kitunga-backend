@@ -61,6 +61,7 @@ export class AccountSecurityService {
   await tx.riderChallenge.deleteMany({where:{OR:[{userId:id},{phone:{in:phones}}]}});
   await tx.adminChallenge.deleteMany({where:{userId:id}});
   await tx.phoneChange.deleteMany({where:{userId:id}});
+  await tx.payoutChallenge.deleteMany({where:{userId:id}});
   await tx.financialPinChallenge.deleteMany({where:{userId:id}});
   await tx.financialAuthorization.deleteMany({where:{userId:id,consumedAt:null}});
   await tx.financialPin.updateMany({where:{userId:id},data:{protectedUntil:new Date(Date.now()+86400000)}});

@@ -67,6 +67,8 @@ export class PartnersService {
   if(farmer){
    const identity={firstName:dto.firstName,lastName:dto.lastName,farmName:dto.farmName};
    await tx.farmerIdentity.upsert({where:{userId:id},create:{userId:id,...identity},update:identity});
+   await tx.payoutChallenge.deleteMany({where:{userId:id}});
+   await tx.payoutDestination.updateMany({where:{userId:id,status:{in:['PENDING','VERIFIED']}},data:{status:'REVOKED',reason:'Profil producteur modifié'}});
    await tx.financialAuthorization.deleteMany({where:{userId:id,consumedAt:null}});
    await tx.accessAudit.create({data:{actorId:id,targetId:id,action:'FARMER_PROFILE_UPDATED',details:{revision:updated.revision}}});
   }

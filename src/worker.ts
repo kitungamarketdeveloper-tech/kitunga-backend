@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import { Worker } from 'bullmq';
 import { PrismaService } from './database/prisma.service';
+import { StorageService } from './modules/media/storage.service';
+import { MediaCleanupService } from './modules/media/media-cleanup.service';
 import { InventoryService } from './modules/inventory/inventory.service';
 import { validateEnvironment } from './config/environment';
 // Infrastructure probe only. Business queues will be introduced with their modules.
@@ -23,6 +25,10 @@ async function main() {
   worker.on('error', () => console.error('Worker connection error'));
   const db = new PrismaService();
   const inventory = new InventoryService(db);
+  const storage=new StorageService(),media=new MediaCleanupService(db,storage);
+  let mediaRunning:Promise<void>|undefined;
+  const sweepMedia=()=>{if(mediaRunning)return;mediaRunning=media.sweep().then(()=>undefined).catch(()=>console.error('Media sweep failed')).finally(()=>{mediaRunning=undefined;});};
+  const mediaTimer=setInterval(sweepMedia,300000);sweepMedia();
   let running: Promise<void> | undefined;
   const sweep = () => {
     if (running) return;
@@ -31,7 +37,7 @@ async function main() {
   const timer = setInterval(sweep, 60_000);
   sweep();
   let closing = false;
-  const close = async () => { if (closing) return; closing = true; try { clearInterval(timer); await running; await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
+  const close = async () => { if (closing) return; closing = true; try { clearInterval(timer);clearInterval(mediaTimer); await running;await mediaRunning;storage.onModuleDestroy(); await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
   process.once('SIGTERM', () => void close());
   process.once('SIGINT', () => void close());
   await worker.waitUntilReady();

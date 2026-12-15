@@ -1,3 +1,9 @@
+# 0.3.0-alpha.16 — Médias et Contabo S3
+
+- Liaisons de photos de profil, images de catégories et carousels, affichage signé des images publiques publiées.
+- Permissions, séparation KYC, quotas volumétriques et limites de transfert ; interdiction de supprimer les médias liés.
+- Worker de rapprochement PENDING/DELETING, migration additive et tests simulés ; CI à confirmer.
+
 # 0.3.0-alpha.15 — Profil Rider et opérations
 
 - Répertoire complet et identité administrative protégée ; profil et véhicule distincts de la disponibilité.

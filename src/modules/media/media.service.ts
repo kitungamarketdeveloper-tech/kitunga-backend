@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { randomUUID, createHash } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { StorageService } from './storage.service';
-import { allowedRole, validFile, type Purpose } from './media.policy';
+import { allowedRole, validFile,MEDIA_QUOTA_BYTES, type Purpose } from './media.policy';
 import type { AuthRequest } from '../auth/auth.guard';
 import { can } from '../roles/permissions';
 export type UploadFile={buffer:Buffer;mimetype:string;size:number};
@@ -16,14 +16,19 @@ export class MediaService {
   const id=randomUUID(),key=`${purpose.toLowerCase()}/${id}`,bucket=this.storage.bucket(purpose);
   // Reserve metadata before the external write so abandoned objects can be reconciled.
   await this.db.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended('kitunga:access-admin',0))`;
    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`media:${identity.userId}`},0))`;
-   const u=await tx.user.findUnique({where:{id:identity.userId}});
-   if(!u?.active||!allowedRole(u.role,purpose))throw new ForbiddenException();
+   const u=await tx.user.findUnique({where:{id:identity.userId},include:{permissions:true}});
+   if(!u?.active||u.role!==identity.role||!allowedRole(u.role,purpose)||(['CATEGORY','BANNER'].includes(purpose)&&!can(u,'catalog.manage')))throw new ForbiddenException();
    if(await tx.media.count({where:{ownerId:identity.userId,status:{not:'DELETED'}}})>=100)throw new ConflictException('Quota de fichiers atteint');
+   const volume=await tx.media.aggregate({where:{ownerId:identity.userId,status:{not:'DELETED'}},_sum:{size:true}});if((volume._sum.size??0)+file.buffer.length>MEDIA_QUOTA_BYTES)throw new ConflictException('Quota volumétrique atteint');
+   if(await tx.media.count({where:{ownerId:identity.userId,status:'PENDING'}})>=3)throw new ConflictException('Trop de transferts en attente');
    await tx.media.create({data:{id,ownerId:identity.userId,purpose,bucket,key,mime:file.mimetype,size:file.buffer.length,sha256:createHash('sha256').update(file.buffer).digest('hex'),status:'PENDING'}});
   });
   await this.storage.put(bucket,key,file.buffer,file.mimetype);
-  return this.db.media.update({where:{id},data:{status:'READY'},select:view});
+  const ready=await this.db.media.updateMany({where:{id,status:'PENDING'},data:{status:'READY'}});
+  if(ready.count!==1){await this.storage.remove(bucket,key);throw new ConflictException('Transfert expiré');}
+  return this.db.media.findUniqueOrThrow({where:{id},select:view});
  }
  async list(ownerId:string){return this.db.media.findMany({where:{ownerId,status:'READY'},select:view,orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});}
  private async owned(ownerId:string,id:string){const m=await this.db.media.findFirst({where:{id,ownerId,status:'READY'}});if(!m)throw new NotFoundException();return m;}
@@ -37,9 +42,11 @@ export class MediaService {
  }
  async remove(ownerId:string,id:string){
   const m=await this.db.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended('kitunga:access-admin',0))`;
    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`media:${ownerId}`},0))`;
    const row=await tx.media.findFirst({where:{id,ownerId,status:{in:['READY','DELETING']}}});if(!row)throw new NotFoundException();
    if(row.purpose==='KYC')throw new ConflictException('Pièce KYC soumise à conservation administrative');
+   if(await tx.mediaBinding.count({where:{mediaId:id}}))throw new ConflictException('Média associé à une publication ou un profil');
    if(await tx.productImage.count({where:{mediaId:id}}))throw new ConflictException('Image associée à un produit');
    await tx.media.updateMany({where:{id,ownerId,status:'READY'},data:{status:'DELETING'}});return row;
   });

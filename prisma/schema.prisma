@@ -209,6 +209,7 @@ model Media {
  ownerId String
  owner User @relation(fields:[ownerId],references:[id],onDelete:Restrict)
  productImages ProductImage[]
+ bindings MediaBinding[]
  purpose String
  bucket String
  key String @unique
@@ -219,6 +220,7 @@ model Media {
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  @@index([ownerId,status])
+ @@index([status,updatedAt])
  @@map("media")
 }
 
@@ -526,4 +528,21 @@ model RiderOperation {
  updatedAt DateTime @updatedAt
  @@index([zone,available])
  @@map("rider_operations")
+}
+
+model MediaBinding {
+ id String @id @default(uuid())
+ kind String
+ targetId String
+ mediaId String
+ media Media @relation(fields:[mediaId],references:[id],onDelete:Restrict)
+ position Int @default(0)
+ title String?
+ active Boolean @default(true)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@unique([kind,targetId])
+ @@index([mediaId])
+ @@index([kind,active,position])
+ @@map("media_bindings")
 }

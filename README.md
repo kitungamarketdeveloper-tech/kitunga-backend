@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.15 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.16 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -84,3 +84,6 @@ Voir [profil producteur](docs/farmer-profile.md). Le numéro Mobile Money reste 
 
 ### Profil et opérations Rider
 Voir [profil, zone, disponibilité et localisation Rider](docs/rider-operations.md).
+
+### Médias et Contabo S3
+Voir [configuration, images et nettoyage](docs/media.md).

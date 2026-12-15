@@ -1,0 +1,9 @@
+# Acheteurs — API v1
+
+Les comptes CUSTOMER actifs complètent leur profil avec PUT /api/v1/customers/me (firstName, lastName, businessName et businessType facultatifs mais indissociables, language facultatif). GET retourne les modes déclarés B2C/B2B. Un établissement déclaré n'est pas un KYC validé et ne donne pas automatiquement droit à un prix de gros. La règle commerciale sera définie à l'étape Pricing. PUT remplace les champs métier, omettre les champs professionnels les efface; la langue est conservée si omise. fr, ln, sw sont des préférences, pas une promesse de traduction.
+
+Adresses : GET/POST /customers/me/addresses ; PUT/DELETE /customers/me/addresses/:id ; PUT /customers/me/addresses/:id/default. Champs label, commune, street, landmark facultatif, latitude, longitude. Première adresse par défaut, remplacement automatique à la suppression; limite proposée de 20. Identité exclusivement dérivée du JWT. Les mutations sont sérialisées par acheteur; index unique partiel pour une seule adresse par défaut. Index spatial PostGIS sur les coordonnées WGS84; validation des zones de couverture ultérieure.
+
+Administration : GET /admin/customers?page=1&limit=20&segment=B2B&search=... et GET /admin/customers/:id (ID utilisateur), permission customers.read. Segment B2C filtre les profils sans établissement déclaré; B2B les profils avec établissement. Les comptes sans profil restent visibles dans /admin/users. Ne retourne aucun PIN, OTP ou token. Pas de modification administrative du profil dans cette version.
+
+Tests à réaliser avec PostgreSQL/PostGIS réel : migration, isolation entre comptes, accès refusé aux autres rôles, validation DTO, limites, mutations concurrentes, suppression du défaut, recherche et pagination, absence de données d'authentification, permissions admin. Les tests de politique pure sont fournis.

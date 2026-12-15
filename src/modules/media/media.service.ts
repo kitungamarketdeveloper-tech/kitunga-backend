@@ -1,0 +1,49 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { randomUUID, createHash } from 'node:crypto';
+import { PrismaService } from '../../database/prisma.service';
+import { StorageService } from './storage.service';
+import { allowedRole, validFile, type Purpose } from './media.policy';
+import type { AuthRequest } from '../auth/auth.guard';
+import { can } from '../roles/permissions';
+export type UploadFile={buffer:Buffer;mimetype:string;size:number};
+const view={id:true,purpose:true,mime:true,size:true,createdAt:true} as const;
+@Injectable()
+export class MediaService {
+ constructor(private readonly db:PrismaService,private readonly storage:StorageService){}
+ async upload(identity:AuthRequest['identity'],purpose:Purpose,file:UploadFile|undefined){
+  if(!allowedRole(identity.role,purpose))throw new ForbiddenException();
+  if(!file||!validFile(purpose,file.buffer,file.mimetype))throw new BadRequestException('Format ou taille de fichier invalide');
+  const id=randomUUID(),key=`${purpose.toLowerCase()}/${id}`,bucket=this.storage.bucket(purpose);
+  // Reserve metadata before the external write so abandoned objects can be reconciled.
+  await this.db.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`media:${identity.userId}`},0))`;
+   const u=await tx.user.findUnique({where:{id:identity.userId}});
+   if(!u?.active||!allowedRole(u.role,purpose))throw new ForbiddenException();
+   if(await tx.media.count({where:{ownerId:identity.userId,status:{not:'DELETED'}}})>=100)throw new ConflictException('Quota de fichiers atteint');
+   await tx.media.create({data:{id,ownerId:identity.userId,purpose,bucket,key,mime:file.mimetype,size:file.buffer.length,sha256:createHash('sha256').update(file.buffer).digest('hex'),status:'PENDING'}});
+  });
+  await this.storage.put(bucket,key,file.buffer,file.mimetype);
+  return this.db.media.update({where:{id},data:{status:'READY'},select:view});
+ }
+ async list(ownerId:string){return this.db.media.findMany({where:{ownerId,status:'READY'},select:view,orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});}
+ private async owned(ownerId:string,id:string){const m=await this.db.media.findFirst({where:{id,ownerId,status:'READY'}});if(!m)throw new NotFoundException();return m;}
+ async download(ownerId:string,id:string){const m=await this.owned(ownerId,id);return {url:await this.storage.url(m.bucket,m.key),expiresIn:60};}
+ async kycDownload(actorId:string,requestId:string){
+  const actor=await this.db.user.findUnique({where:{id:actorId},include:{permissions:true}});if(!actor||!can(actor,'kyc.read'))throw new ForbiddenException();
+  const request=await this.db.kycRequest.findUnique({where:{id:requestId}});if(!request)throw new NotFoundException();
+  const m=await this.db.media.findFirst({where:{id:request.evidenceReference,ownerId:request.userId,purpose:'KYC',status:'READY'}});if(!m)throw new NotFoundException();
+  await this.db.accessAudit.create({data:{actorId,targetId:request.userId,action:'KYC_MEDIA_ACCESS',details:{requestId,mediaId:m.id}}});
+  return {url:await this.storage.url(m.bucket,m.key),expiresIn:60};
+ }
+ async remove(ownerId:string,id:string){
+  const m=await this.db.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`media:${ownerId}`},0))`;
+   const row=await tx.media.findFirst({where:{id,ownerId,status:{in:['READY','DELETING']}}});if(!row)throw new NotFoundException();
+   if(row.purpose==='KYC')throw new ConflictException('Pièce KYC soumise à conservation administrative');
+   if(await tx.productImage.count({where:{mediaId:id}}))throw new ConflictException('Image associée à un produit');
+   await tx.media.updateMany({where:{id,ownerId,status:'READY'},data:{status:'DELETING'}});return row;
+  });
+  await this.storage.remove(m.bucket,m.key);
+  await this.db.media.update({where:{id},data:{status:'DELETED'}});
+ }
+}

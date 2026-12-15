@@ -1,0 +1,8 @@
+# Inventory — alpha.3
+Quantités entières exprimées dans l'unité de vente du produit ; les fractions et conversions seront à définir avec Pricing. Stock disponible = physique - réservé. Seuil bas configurable, défaut 0. Les produits existants sans inventaire affichent zéro. L'unité est figée après le premier mouvement.
+
+Producteur : GET `/api/v1/farmers/me/products/:id/inventory`, GET `.../movements`, POST `.../adjustments` (`delta`, `reason`), PUT `.../threshold` (`lowThreshold`). Admin : GET `/api/v1/admin/inventory`, GET `.../:id`, GET `.../:id/movements` (permission `inventory.read`).
+
+Réservations internes uniquement : `reserve`, `settle` (RELEASE, CONSUME, EXPIRE). Référence unique ; réessai identique autorisé si réservation active et non expirée. Le service utilise une transaction et le verrou partagé catalogue/accès avant verrou de ligne. Le worker balaie 100 réservations expirées par minute ; les réservations expirées restent conservativement indisponibles jusqu'au balayage. Aucun endpoint client de réservation avant Orders. Le futur checkout multi-produits devra regrouper les réservations et la commande dans une transaction unique et gérer l'idempotence des ajustements et les paiements tardifs. Les alertes sont des états calculés, pas des notifications. Pas de disponibilité publique chiffrée exposée à ce stade.
+
+À vérifier en recette : migration réelle, transactions simultanées, expiration concurrente, invariants SQL, charge du verrou global, redémarrage worker, intégration Orders. Le journal append-only ne protège pas contre un administrateur PostgreSQL privilégié.

@@ -1,0 +1,302 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+// First migration enables PostGIS. Business models are added in phase 2.
+model InfrastructureMetadata {
+  key   String @id
+  value String
+  @@map("infrastructure_metadata")
+}
+
+model User {
+  id String @id @default(uuid())
+  phone String @unique
+  pinHash String
+  role String @default("CUSTOMER")
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  sessions Session[]
+  pinRecoveries PinRecovery[]
+  customerProfile CustomerProfile?
+  partnerProfiles PartnerProfile[]
+  media Media[]
+  products Product[]
+  permissions UserPermission[]
+  superAdmin Boolean @default(false)
+  updatedAt DateTime @updatedAt
+  @@map("users")
+}
+model Enrollment {
+  phone String @id
+  otpHash String
+  expiresAt DateTime
+  attempts Int @default(0)
+  lockedUntil DateTime?
+  ticketHash String?
+  ticketExpiresAt DateTime?
+  @@map("enrollments")
+}
+model PinRecovery {
+  phone String @id
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  otpHash String
+  expiresAt DateTime
+  attempts Int @default(0)
+  lockedUntil DateTime?
+  ticketHash String?
+  ticketExpiresAt DateTime?
+  @@index([userId])
+  @@map("pin_recoveries")
+}
+model Session {
+  id String @id @default(uuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  tokens RefreshToken[]
+  @@index([userId])
+  @@map("sessions")
+}
+model RefreshToken {
+  hash String @id
+  sessionId String
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  usedAt DateTime?
+  @@index([sessionId])
+  @@map("refresh_tokens")
+}
+model PinAttempt {
+  phone String @id
+  attempts Int @default(0)
+  lockedUntil DateTime?
+  @@map("pin_attempts")
+}
+
+model UserPermission {
+  userId String
+  permission String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, permission])
+  @@map("user_permissions")
+}
+model AccessAudit {
+  id String @id @default(uuid())
+  actorId String
+  targetId String
+  action String
+  details Json
+  createdAt DateTime @default(now())
+  @@index([targetId, createdAt])
+  @@map("access_audit")
+}
+
+model CustomerProfile {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName String?
+  lastName String?
+  displayName String?
+  businessName String?
+  businessType String?
+  language String @default("fr")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  addresses CustomerAddress[]
+  pricingApproval BusinessPricingApproval?
+  @@map("customer_profiles")
+}
+model CustomerAddress {
+  id String @id @default(uuid())
+  customerId String
+  customer CustomerProfile @relation(fields: [customerId], references: [userId], onDelete: Cascade)
+  label String
+  commune String
+  street String
+  landmark String?
+  latitude Float
+  longitude Float
+  isDefault Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([customerId])
+  @@map("customer_addresses")
+}
+
+model PartnerProfile {
+  userId String
+  role String
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  firstName String
+  lastName String
+  commune String
+  address String
+  latitude Float
+  longitude Float
+  farmName String?
+  vehicleType String?
+  vehiclePlate String?
+  payoutPhone String?
+  payoutOperator String?
+  revision Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  kycRequests KycRequest[]
+  @@id([userId, role])
+  @@index([role, createdAt])
+  @@map("partner_profiles")
+}
+model KycRequest {
+  id String @id @default(uuid())
+  userId String
+  role String
+  profile PartnerProfile @relation(fields: [userId, role], references: [userId, role], onDelete: Restrict)
+  revision Int
+  status String @default("PENDING")
+  evidenceReference String
+  profileSnapshot Json
+  reviewedBy String?
+  reviewedAt DateTime?
+  reviewReason String?
+  payoutVerified Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@index([userId, role, createdAt])
+  @@index([status, createdAt])
+  @@map("kyc_requests")
+}
+
+model Media {
+ id String @id @default(uuid())
+ ownerId String
+ owner User @relation(fields:[ownerId],references:[id],onDelete:Restrict)
+ productImages ProductImage[]
+ purpose String
+ bucket String
+ key String @unique
+ mime String
+ size Int
+ sha256 String
+ status String @default("PENDING")
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([ownerId,status])
+ @@map("media")
+}
+
+model Category {
+ id String @id @default(uuid())
+ code String @unique
+ name String
+ parentId String?
+ parent Category? @relation("CategoryTree",fields:[parentId],references:[id],onDelete:Restrict)
+ children Category[] @relation("CategoryTree")
+ active Boolean @default(true)
+ products Product[]
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([parentId])
+ @@map("categories")
+}
+model Product {
+ id String @id @default(uuid())
+ farmerId String
+ farmer User @relation(fields:[farmerId],references:[id],onDelete:Restrict)
+ categoryId String
+ category Category @relation(fields:[categoryId],references:[id],onDelete:Restrict)
+ name String
+ description String
+ origin String
+ unit String
+ active Boolean @default(false)
+ blocked Boolean @default(false)
+ images ProductImage[]
+ inventory Inventory?
+ prices PriceVersion[]
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@index([farmerId,createdAt])
+ @@index([categoryId,active])
+ @@map("products")
+}
+model ProductImage {
+ productId String
+ product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+ mediaId String
+ media Media @relation(fields:[mediaId],references:[id],onDelete:Restrict)
+ position Int
+ @@id([productId,mediaId])
+ @@unique([productId,position])
+ @@index([mediaId])
+ @@map("product_images")
+}
+
+model Inventory {
+ productId String @id
+ product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+ physical Int @default(0)
+ reserved Int @default(0)
+ lowThreshold Int @default(0)
+ updatedAt DateTime @updatedAt
+ movements StockMovement[]
+ reservations StockReservation[]
+ @@map("inventory")
+}
+model StockMovement {
+ id String @id @default(uuid())
+ productId String
+ inventory Inventory @relation(fields:[productId],references:[productId],onDelete:Restrict)
+ actorId String?
+ kind String
+ physicalDelta Int
+ reservedDelta Int
+ physicalAfter Int
+ reservedAfter Int
+ reason String
+ createdAt DateTime @default(now())
+ @@index([productId,createdAt])
+ @@map("stock_movements")
+}
+model StockReservation {
+ id String @id @default(uuid())
+ productId String
+ inventory Inventory @relation(fields:[productId],references:[productId],onDelete:Restrict)
+ reference String @unique
+ quantity Int
+ status String @default("ACTIVE")
+ expiresAt DateTime
+ createdAt DateTime @default(now())
+ @@index([status,expiresAt])
+ @@index([productId,status])
+ @@map("stock_reservations")
+}
+
+model PriceVersion {
+ id String @id @default(uuid())
+ productId String
+ product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+ segment String
+ currency String
+ saleUnit String
+ stockUnit String
+ stockPerSale Int
+ tiers Json
+ current Boolean @default(true)
+ createdAt DateTime @default(now())
+ retiredAt DateTime?
+ @@index([productId,createdAt])
+ @@map("price_versions")
+}
+model BusinessPricingApproval {
+ customerId String @id
+ customer CustomerProfile @relation(fields:[customerId],references:[userId],onDelete:Restrict)
+ businessName String
+ businessType String
+ approved Boolean
+ updatedAt DateTime @updatedAt
+ @@map("business_pricing_approvals")
+}

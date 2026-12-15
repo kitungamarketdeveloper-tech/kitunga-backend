@@ -1,0 +1,11 @@
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { DatabaseModule } from '../../database/database.module';
+import { AUTH_CONFIG, authConfig } from './auth.config';
+import { AuthController } from './auth.controller';
+import { AuthGuard } from './auth.guard';
+import { AuthService } from './auth.service';
+import { AuthRateLimit } from './rate-limit.service';
+import { ConfiguredSmsSender, SmsSender } from './sms.service';
+@Module({imports:[DatabaseModule,JwtModule.registerAsync({useFactory:()=>({secret:authConfig(process.env).jwtSecret,signOptions:{algorithm:'HS256',issuer:'kitunga-backend',audience:'kitunga-apps',expiresIn:900},verifyOptions:{algorithms:['HS256'],issuer:'kitunga-backend',audience:'kitunga-apps'}})})],controllers:[AuthController],providers:[{provide:AUTH_CONFIG,useFactory:()=>authConfig(process.env)},{provide:SmsSender,useClass:ConfiguredSmsSender},AuthRateLimit,AuthService,AuthGuard],exports:[AuthGuard,JwtModule]})
+export class AuthModule {}

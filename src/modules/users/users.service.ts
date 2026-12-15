@@ -1,0 +1,59 @@
+import { Injectable, ForbiddenException, NotFoundException, ConflictException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from '../../database/prisma.service';
+import { can, type Permission, type Role } from '../roles/permissions';
+import type { ListUsersDto } from './users.dto';
+const select={id:true,phone:true,role:true,active:true,superAdmin:true,createdAt:true,updatedAt:true,permissions:{select:{permission:true}}} satisfies Prisma.UserSelect;
+@Injectable()
+export class UsersService {
+  constructor(private readonly db:PrismaService){}
+  async list(q:ListUsersDto){
+    const where:Prisma.UserWhereInput={role:q.role,phone:q.phone?{contains:q.phone}:undefined};
+    const [items,total]=await this.db.$transaction([this.db.user.findMany({where,select,orderBy:[{createdAt:'desc'},{id:'asc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.user.count({where})]);
+    return {items,total,page:q.page,limit:q.limit};
+  }
+  async get(id:string){const user=await this.db.user.findUnique({where:{id},select});if(!user)throw new NotFoundException();return user;}
+  async sessions(id:string){await this.get(id);return this.db.session.findMany({where:{userId:id,revokedAt:null,expiresAt:{gt:new Date()}},select:{id:true,expiresAt:true},orderBy:{expiresAt:'desc'},take:100});}
+  async audit(id:string){await this.get(id);return this.db.accessAudit.findMany({where:{targetId:id},orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});}
+  private async mutate(actorId:string,targetId:string,permission:Permission,reason:string,operation:(tx:Prisma.TransactionClient,target:Prisma.UserGetPayload<{include:{permissions:true}}>,actor:Prisma.UserGetPayload<{include:{permissions:true}}>)=>Promise<{action:string;details:Prisma.InputJsonObject}>){
+    return this.db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended('kitunga:access-admin',0))`;
+      const actor=await tx.user.findUnique({where:{id:actorId},include:{permissions:true}});
+      if(!actor||!can(actor,permission))throw new ForbiddenException();
+      const target=await tx.user.findUnique({where:{id:targetId},include:{permissions:true}});
+      if(!target)throw new NotFoundException();
+      if(actorId===targetId||target.superAdmin)throw new ForbiddenException('Compte protégé');
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${'phone:'+target.phone},0))`;
+      const result=await operation(tx,target,actor);
+      await tx.accessAudit.create({data:{actorId,targetId,action:result.action,details:{...result.details,reason}}});
+      return tx.user.findUniqueOrThrow({where:{id:targetId},select});
+    });
+  }
+  private async revoke(tx:Prisma.TransactionClient,id:string){await tx.session.updateMany({where:{userId:id,revokedAt:null},data:{revokedAt:new Date()}});}
+  status(actor:string,id:string,active:boolean,reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
+    if(target.role==='ADMIN'&&!principal.superAdmin)throw new ForbiddenException();
+    await tx.user.update({where:{id},data:{active}});if(!active){await tx.pinRecovery.deleteMany({where:{userId:id}});await this.revoke(tx,id);}
+    return {action:'USER_STATUS',details:{before:target.active,after:active}};
+  });}
+  role(actor:string,id:string,role:Role,reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
+    if(!principal.superAdmin)throw new ForbiddenException();
+    if(target.role===role)throw new ConflictException('Rôle inchangé');
+    await tx.userPermission.deleteMany({where:{userId:id}});
+    await tx.partnerProfile.updateMany({where:{userId:id},data:{revision:{increment:1}}});
+    await tx.kycRequest.updateMany({where:{userId:id,status:'PENDING'},data:{status:'SUPERSEDED'}});
+    await tx.pinRecovery.deleteMany({where:{userId:id}});
+    await tx.user.update({where:{id},data:{role}});await this.revoke(tx,id);
+    return {action:'USER_ROLE',details:{before:target.role,after:role}};
+  });}
+  permissions(actor:string,id:string,permissions:Permission[],reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
+    if(!principal.superAdmin||target.role!=='ADMIN')throw new ForbiddenException();
+    await tx.userPermission.deleteMany({where:{userId:id}});
+    if(permissions.length)await tx.userPermission.createMany({data:permissions.map(permission=>({userId:id,permission}))});
+    await this.revoke(tx,id);
+    return {action:'USER_PERMISSIONS',details:{before:target.permissions.map(p=>p.permission),after:permissions}};
+  });}
+  revokeSessions(actor:string,id:string,reason:string){return this.mutate(actor,id,'sessions.revoke',reason,async(tx,target,principal)=>{
+    if(target.role==='ADMIN'&&!principal.superAdmin)throw new ForbiddenException();
+    await this.revoke(tx,id);return {action:'SESSIONS_REVOKED',details:{}};
+  });}
+}

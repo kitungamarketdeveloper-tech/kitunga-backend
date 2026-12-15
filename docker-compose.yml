@@ -1,0 +1,85 @@
+x-backend: &backend
+  image: kitunga-backend:local
+  build: .
+  environment:
+    NODE_ENV: production
+    PORT: 3000
+    DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL with postgres service hostname}
+    REDIS_URL: ${REDIS_URL:?Set REDIS_URL with redis service hostname}
+    CORS_ORIGINS: ${CORS_ORIGINS:-}
+    SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+    LOG_LEVEL: ${LOG_LEVEL:-info}
+    PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-disabled}
+    AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?Set AUTH_JWT_SECRET}
+    AUTH_PEPPER: ${AUTH_PEPPER:?Set AUTH_PEPPER}
+    SMS_PROVIDER: ${SMS_PROVIDER:-disabled}
+    STORAGE_PROVIDER: ${STORAGE_PROVIDER:-disabled}
+    S3_ENDPOINT: ${S3_ENDPOINT:-}
+    S3_REGION: ${S3_REGION:-}
+    S3_TENANT_ID: ${S3_TENANT_ID:-}
+    S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+    S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+    S3_MEDIA_BUCKET: ${S3_MEDIA_BUCKET:-}
+    S3_KYC_BUCKET: ${S3_KYC_BUCKET:-}
+services:
+  postgres:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-kitunga}
+      POSTGRES_USER: ${POSTGRES_USER:-kitunga}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command: [sh, -c, 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  migrate:
+    <<: *backend
+    command: [node, node_modules/prisma/build/index.js, migrate, deploy]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+  api:
+    <<: *backend
+    restart: unless-stopped
+    expose: ['3000']
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:3000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+  worker:
+    <<: *backend
+    command: [node, dist/worker.js]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+volumes:
+  postgres_data:
+  redis_data:

@@ -1,0 +1,20 @@
+# Roadmap backend révisée — 50 étapes
+
+Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Farmer, Rider. Le code déjà rédigé reste à valider en exécution. Les divergences contractuelles (authentification, statut Rider, OTP, collecte) restent à arbitrer ; paiement CinetPay ou FlexPaie à choisir. Aucun changement au backoffice.
+
+| Étapes | Travaux | État |
+|---|---|---|
+| 01–03 | Fondations NestJS, PostgreSQL/PostGIS, Redis, Docker, configuration | Code existant |
+| 04 | Auth Market : inscription, PIN et récupération | Amendement alpha.5 rédigé |
+| 05–07 | Auth Farmer, Rider provisionné par Admin, Auth Admin/MFA/Email | À faire |
+| 08–10 | Récupération et changement de téléphone, PIN financier, Users/RBAC/sessions | À enrichir |
+| 11–17 | Customers/adresses, organisations, Farmer, Rider/disponibilité, Media, KYC multipièces, destinations Mobile Money | À enrichir |
+| 18–23 | Catégories/unités, catalogue, stock, pricing, recherche/accueil, favoris | À enrichir (Inventory déjà rédigé) |
+| 24–25 | Panier, checkout et commandes | À faire |
+| 26–32 | Géolocalisation/collecte, zones, préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
+| 33–40 | Ledger, wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
+| 41–45 | Litiges, avis, assistance, notifications, alertes | À faire |
+| 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
+| 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
+
+Prochain travail : 05 authentification Farmer. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

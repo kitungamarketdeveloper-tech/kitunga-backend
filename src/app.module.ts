@@ -1,0 +1,14 @@
+import { PricingModule } from './modules/pricing/pricing.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
+import { CatalogModule } from './modules/catalog/catalog.module';
+import { MediaModule } from './modules/media/media.module';
+import { PartnersModule } from './modules/partners/partners.module';
+import { CustomersModule } from './modules/customers/customers.module';
+import { UsersModule } from "./modules/users/users.module";
+import { AuthModule } from './modules/auth/auth.module';
+import { Module } from '@nestjs/common';
+import { ConfigModule } from './config/config.module';
+import { AppLogger } from './common/app-logger';
+import { HealthModule } from './modules/health/health.module';
+@Module({ imports: [ConfigModule, HealthModule, AuthModule, UsersModule, CustomersModule, PartnersModule, MediaModule, CatalogModule, InventoryModule, PricingModule], providers: [AppLogger] })
+export class AppModule {}

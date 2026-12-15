@@ -1,0 +1,39 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import { IsBoolean, IsUUID, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { KYC_STATUSES, OPERATORS, PARTNER_ROLES, VEHICLE_TYPES } from './partner.policy';
+const trim=({value}:{value:unknown})=>typeof value==='string'?value.trim():value;
+class BaseProfileDto {
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) firstName!:string;
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) lastName!:string;
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) commune!:string;
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(250) address!:string;
+ @ApiProperty() @IsNumber({allowNaN:false,allowInfinity:false}) @Min(-90) @Max(90) latitude!:number;
+ @ApiProperty() @IsNumber({allowNaN:false,allowInfinity:false}) @Min(-180) @Max(180) longitude!:number;
+}
+export class FarmerProfileDto extends BaseProfileDto {
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(180) farmName!:string;
+ @ApiProperty() @Matches(/^\+243\d{9}$/) payoutPhone!:string;
+ @ApiProperty({enum:[...OPERATORS]}) @IsIn([...OPERATORS]) payoutOperator!:typeof OPERATORS[number];
+}
+export class RiderProfileDto extends BaseProfileDto {
+ @ApiProperty({enum:[...VEHICLE_TYPES]}) @IsIn([...VEHICLE_TYPES]) vehicleType!:typeof VEHICLE_TYPES[number];
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(30) vehiclePlate?:string|null;
+}
+export class KycSubmitDto {
+ @ApiProperty({description:'Identifiant du média KYC privé appartenant au demandeur'}) @IsUUID() evidenceReference!:string;
+}
+export class KycReviewDto {
+ @ApiProperty({enum:['APPROVED','REJECTED']}) @IsIn(['APPROVED','REJECTED']) decision!:'APPROVED'|'REJECTED';
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(5) @MaxLength(500) reason!:string;
+ @ApiProperty({description:'Attestation manuelle de vérification du numéro et de son titulaire'}) @IsBoolean() payoutVerified!:boolean;
+}
+export class PartnerQueryDto {
+ @ApiPropertyOptional({default:1}) @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(100000) page=1;
+ @ApiPropertyOptional({default:20}) @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(100) limit=20;
+ @ApiPropertyOptional() @IsOptional() @Transform(trim) @IsString() @MaxLength(100) search?:string;
+}
+export class KycQueryDto extends PartnerQueryDto {
+ @ApiPropertyOptional({enum:[...PARTNER_ROLES]}) @IsOptional() @IsIn([...PARTNER_ROLES]) role?:typeof PARTNER_ROLES[number];
+ @ApiPropertyOptional({enum:[...KYC_STATUSES]}) @IsOptional() @IsIn([...KYC_STATUSES]) status?:typeof KYC_STATUSES[number];
+}

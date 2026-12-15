@@ -1,0 +1,59 @@
+# 0.3.0-alpha.5 — Alignement parcours Market
+
+- Inscription avec nom affiché et profil acheteur créé atomiquement.
+- Récupération du PIN par SMS avec scopes et ticket distincts, révocation des sessions et audit.
+- Routes Market explicites et restriction de la connexion PIN aux acheteurs ; autres parcours en attente.
+- Migration additive et feuille de route 50 étapes.
+- Validation runtime et publication GitHub en attente.
+
+## 0.3.0-alpha.4
+- Tarifs B2C/B2B par devise et unité, paliers, historique, devis exact et éligibilité administrative B2B.
+- Intégration catalogue, contrôle des stocks, migration et tests de politique.
+- Validation runtime en attente.
+
+## 0.3.0-alpha.3
+- Stocks physiques et réservés, seuils, mouvements immuables, réservations internes et expiration périodique.
+- API producteur et administration, migration SQL, tests de politique.
+- Validation runtime et concurrence PostgreSQL en attente.
+
+## 0.3.0-alpha.1
+- Stockage S3 privé, upload, URL signées, suppression des médias hors KYC.
+- Vérification de propriété des pièces KYC et journalisation de leur consultation.
+- Validation runtime et intégration Contabo en attente.
+
+# v0.2.0-alpha.4
+
+- Profils producteurs/livreurs, dossiers KYC versionnés, décisions administratives et permissions.
+- Migration partenaires et KYC ; invalidation des validations lors des modifications.
+- Vérification documentaire et opérateur non intégrées ; validation runtime en attente.
+
+# v0.2.0-alpha.3
+
+- Profils acheteurs B2C/B2B, établissements HORECA, préférences linguistiques.
+- Adresses géolocalisées, adresse par défaut, lecture administrative protégée.
+- Migration PostGIS et tests de politique; validation intégrée en attente.
+
+# v0.2.0-alpha.2
+
+- Gestion administrative des utilisateurs, RBAC granulaire, révocation de sessions et audit des accès.
+- Script serveur de création du premier super-administrateur.
+- Tests unitaires de la politique RBAC rédigés. Compilation et tests intégrés en attente.
+
+# Changelog
+
+## 0.1.0 (socle non validé)
+- Structure NestJS et configuration d'environnement.
+- PostgreSQL/PostGIS, Redis, worker BullMQ d'infrastructure.
+- Health endpoints, Swagger, validation et journalisation.
+- Docker Compose, CI et tests initiaux.
+
+## 0.2.0-alpha.1
+- Auth enrollment OTP, PIN login, rotating refresh tokens, session revocation and rate limiting.
+- Database migration for users, enrollments, sessions and login attempts.
+- SMS abstraction only; production delivery and full integration tests pending.
+
+## 0.3.0-alpha.2 — Catalogue
+- Catégories à deux niveaux, unités, produits producteurs, galeries et publication.
+- Catalogue public filtré, modération et permissions administratives.
+- Protection des médias référencés contre la suppression.
+- Prix et stocks reportés aux étapes suivantes. Tests d'intégration non exécutés.

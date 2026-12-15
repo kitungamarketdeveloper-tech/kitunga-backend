@@ -53,7 +53,7 @@ export class UsersService {
   private async revoke(tx:Prisma.TransactionClient,id:string){await tx.financialPinChallenge.deleteMany({where:{userId:id}});await tx.financialAuthorization.deleteMany({where:{userId:id,consumedAt:null}});await tx.session.updateMany({where:{userId:id,revokedAt:null},data:{revokedAt:new Date()}});}
   status(actor:string,id:string,active:boolean,reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
     if(target.role==='ADMIN'&&!principal.superAdmin)throw new ForbiddenException();
-    await tx.user.update({where:{id},data:{active}});if(!active){await tx.pinRecovery.deleteMany({where:{userId:id}});await tx.farmerChallenge.deleteMany({where:{phone:target.phone}});await tx.riderChallenge.deleteMany({where:{phone:target.phone}});await tx.adminChallenge.deleteMany({where:{userId:id}});await tx.phoneChange.deleteMany({where:{userId:id}});await this.revoke(tx,id);}
+    await tx.user.update({where:{id},data:{active}});if(!active){await tx.businessPricingApproval.updateMany({where:{customerId:id,status:{in:['PENDING','APPROVED']}},data:{approved:false,status:'REVOKED',reason:'Compte suspendu'}});await tx.pinRecovery.deleteMany({where:{userId:id}});await tx.farmerChallenge.deleteMany({where:{phone:target.phone}});await tx.riderChallenge.deleteMany({where:{phone:target.phone}});await tx.adminChallenge.deleteMany({where:{userId:id}});await tx.phoneChange.deleteMany({where:{userId:id}});await this.revoke(tx,id);}
     return {action:'USER_STATUS',details:{before:target.active,after:active}};
   });}
   role(actor:string,id:string,role:Role,reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
@@ -62,6 +62,8 @@ export class UsersService {
     if(role==='ADMIN'||target.role==='ADMIN')throw new ForbiddenException('Les comptes Admin sont provisionnés séparément');
     if(role==='RIDER'||target.role==='RIDER')throw new ForbiddenException('Les comptes Rider sont provisionnés séparément ; utiliser la suspension pour désactiver un Rider');
     await tx.userPermission.deleteMany({where:{userId:id}});
+    await tx.customerProfile.updateMany({where:{userId:id},data:{businessRevision:{increment:1}}});
+    await tx.businessPricingApproval.updateMany({where:{customerId:id},data:{approved:false,status:'REVOKED',reason:'Rôle du compte modifié'}});
     await tx.partnerProfile.updateMany({where:{userId:id},data:{revision:{increment:1}}});
     await tx.kycRequest.updateMany({where:{userId:id,status:'PENDING'},data:{status:'SUPERSEDED'}});
     await tx.pinRecovery.deleteMany({where:{userId:id}});

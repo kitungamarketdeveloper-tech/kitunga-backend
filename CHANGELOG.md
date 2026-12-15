@@ -1,3 +1,10 @@
+# 0.3.0-alpha.13 — Organisations et éligibilité B2B
+
+- Profil professionnel enrichi et types grossiste, détaillant, institution.
+- Dossier versionné, soumission, file de revue, approbation/rejet/révocation avec motif et contrôle de requête obsolète.
+- Contrôle d'éligibilité B2B dans le devis, invalidation sur modification, suspension ou changement de rôle.
+- Migration additive ; approbations historiques à revoir, tests de politique, CI à confirmer.
+
 # 0.3.0-alpha.12 — Profils et adresses Market
 
 - Nom affiché modifiable, identité personnelle et email de contact facultatifs ; mise à jour non destructive et invalidation B2B si changement d'organisation.

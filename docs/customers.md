@@ -24,3 +24,5 @@ CustomersService.snapshotInTransaction(tx, customerId, addressId) exporté au ba
 GET /admin/customers?page=1&limit=20&segment=B2B&search=... et GET /admin/customers/:id ; permission customers.read. Recherche inclut email de contact, nom, téléphone et établissement. Le répertoire /admin/users est aussi enrichi. Aucun secret retourné. Pas de modification administrative du profil dans cette version.
 
 Tests de politique, DTO et propriété simulés ; tests PostgreSQL/PostGIS réels, concurrence des adresses par défaut, géocodage et validation de zones restent à réaliser.
+
+Alpha.13 : les informations professionnelles et la soumission du dossier sont décrites dans [Comptes professionnels](business-accounts.md). Le profil conserve les deux modes déclarés et retourne aussi business.status/eligible.

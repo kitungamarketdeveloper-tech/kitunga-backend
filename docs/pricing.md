@@ -8,6 +8,6 @@ Routes (préfixe `/api/v1`):
 - POST `/pricing/quote` : acheteur authentifié avec profil; `priceId`, `quantity`. Vérifie version courante, visibilité, éligibilité, stock. Ne réserve rien et ne garantit pas le prix au checkout.
 - GET et PUT `/farmers/me/products/:id/prices` : historique paginé et nouvelle version (`segment`, `currency`, `saleUnit`, `stockPerSale`, `tiers`). DELETE sur `/:priceId` retire une version courante.
 - GET `/admin/pricing/products/:id` : permission `pricing.read`.
-- PATCH `/admin/pricing/customers/:id/approval` : permission `pricing.approve`, corps `{approved,reason}`. L'approbation administrative B2B est une règle provisoire ; le changement de nom/type d'établissement révoque l'autorisation. Aucun auto-octroi.
+- PATCH `/admin/pricing/customers/:id/approval` : permission `pricing.approve`, corps `{requestId,approved,reason}`. Une demande professionnelle complète et courante est obligatoire. Toute modification des informations professionnelles, suspension ou changement de rôle invalide le dossier. Voir [Comptes professionnels](business-accounts.md). Aucun auto-octroi.
 
 Checkout futur : revalider dans la transaction de commande (verrou global d'accès puis verrou client, puis stock), utiliser `quoteInTransaction`, enregistrer le prix/version et les conversions dans la ligne, réserver les stocks atomiquement. Tester la migration, les contraintes, les accès et les transactions en PostgreSQL avant recette. Les fournisseurs Mobile Money ne sont pas encore intégrés.

@@ -2,8 +2,11 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { customerSegments, validBusinessPair,mergeProfile,validCoordinatePair,addressView,deliverySnapshot,addressComplete } from './customer.policy';
+import { mergeBusiness,businessChanged,businessView } from './business.policy';
 import type { CustomerProfileDto, CustomerAddressDto, CustomerQueryDto } from './customers.dto';
-const profileInclude={user:{select:{id:true,phone:true,active:true}}} satisfies Prisma.CustomerProfileInclude;
+const profileInclude={user:{select:{id:true,phone:true,active:true}},pricingApproval:true} satisfies Prisma.CustomerProfileInclude;
+type CustomerWithApproval=Prisma.CustomerProfileGetPayload<{include:typeof profileInclude}>;
+function customerView<T extends CustomerWithApproval>(row:T){const {pricingApproval,...safe}=row;return {...safe,segments:customerSegments(row.businessName),business:businessView(row,pricingApproval)};}
 @Injectable()
 export class CustomersService {
  constructor(private readonly db:PrismaService){}
@@ -24,16 +27,22 @@ export class CustomersService {
  private async address(tx:Prisma.TransactionClient,id:string,addressId:string){
   const row=await tx.customerAddress.findFirst({where:{id:addressId,customerId:id}});if(!row)throw new NotFoundException('Adresse introuvable');return row;
  }
- async get(id:string){await this.ensure(this.db,id);const p=await this.db.customerProfile.findUnique({where:{userId:id},include:profileInclude});if(!p)throw new NotFoundException('Profil acheteur absent');return {...p,segments:customerSegments(p.businessName)};}
+ async get(id:string){await this.ensure(this.db,id);const p=await this.db.customerProfile.findUnique({where:{userId:id},include:profileInclude});if(!p)throw new NotFoundException('Profil acheteur absent');return customerView(p);}
  async save(id:string,dto:CustomerProfileDto){return this.locked(id,async tx=>{
 
   const previous=await tx.customerProfile.findUnique({where:{userId:id}});
   const data=mergeProfile(dto,previous);
   if(!data.displayName?.trim())throw new BadRequestException('Nom affiché requis');
   if(!validBusinessPair(data.businessName,data.businessType))throw new BadRequestException('Renseigner ensemble le nom et le type de l’établissement');
-  if(previous&&(previous.businessName!==data.businessName||previous.businessType!==data.businessType))await tx.businessPricingApproval.updateMany({where:{customerId:id},data:{approved:false}});
-  const p=await tx.customerProfile.upsert({where:{userId:id},create:{userId:id,...data},update:data,include:profileInclude});
-  return {...p,segments:customerSegments(p.businessName)};
+  let organization;try{organization=mergeBusiness(data.businessName,data.businessType,dto,previous);}catch{throw new BadRequestException('Déclarer un établissement avant ses informations professionnelles');}
+  const changed=!!previous&&businessChanged(previous,organization);
+  if(changed){
+   await tx.businessPricingApproval.updateMany({where:{customerId:id},data:{approved:false,status:'REVOKED',reason:'Informations professionnelles modifiées'}});
+   await tx.accessAudit.create({data:{actorId:id,targetId:id,action:'BUSINESS_PROFILE_CHANGED',details:{revision:previous!.businessRevision+1}}});
+  }
+  const values={...data,...organization,businessRevision:(previous?.businessRevision??1)+(changed?1:0)};
+  const p=await tx.customerProfile.upsert({where:{userId:id},create:{userId:id,...values},update:values,include:profileInclude});
+  return customerView(p);
  });}
  async addresses(id:string){await this.ensure(this.db,id);await this.requireProfile(this.db,id);const rows=await this.db.customerAddress.findMany({where:{customerId:id},orderBy:[{isDefault:'desc'},{createdAt:'asc'},{id:'asc'}]});return rows.map(addressView);}
  async getAddress(id:string,addressId:string){await this.ensure(this.db,id);return addressView(await this.address(this.db,id,addressId));}
@@ -63,7 +72,7 @@ export class CustomersService {
  });}
  async list(q:CustomerQueryDto){
   const where:Prisma.CustomerProfileWhereInput={user:{role:'CUSTOMER'},...(q.segment==='B2B'?{businessName:{not:null}}:q.segment==='B2C'?{businessName:null}:{}),...(q.search?{OR:[{displayName:{contains:q.search,mode:'insensitive'}},{email:{contains:q.search,mode:'insensitive'}},{firstName:{contains:q.search,mode:'insensitive'}},{lastName:{contains:q.search,mode:'insensitive'}},{businessName:{contains:q.search,mode:'insensitive'}},{user:{phone:{contains:q.search}}}]}:{})};
-  const [items,total]=await this.db.$transaction([this.db.customerProfile.findMany({where,include:profileInclude,orderBy:[{createdAt:'desc'},{userId:'asc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.customerProfile.count({where})]);return {items,total,page:q.page,limit:q.limit};
+  const [items,total]=await this.db.$transaction([this.db.customerProfile.findMany({where,include:profileInclude,orderBy:[{createdAt:'desc'},{userId:'asc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.customerProfile.count({where})]);return {items:items.map(customerView),total,page:q.page,limit:q.limit};
  }
- async adminGet(id:string){const p=await this.db.customerProfile.findFirst({where:{userId:id,user:{role:'CUSTOMER'}},include:{...profileInclude,addresses:{orderBy:[{isDefault:'desc'},{createdAt:'asc'}]}}});if(!p)throw new NotFoundException();return {...p,addresses:p.addresses.map(addressView)};}
+ async adminGet(id:string){const p=await this.db.customerProfile.findFirst({where:{userId:id,user:{role:'CUSTOMER'}},include:{...profileInclude,addresses:{orderBy:[{isDefault:'desc'},{createdAt:'asc'}]}}});if(!p)throw new NotFoundException();return {...customerView(p),addresses:p.addresses.map(addressView)};}
 }

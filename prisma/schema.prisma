@@ -122,6 +122,11 @@ model CustomerProfile {
   email String?
   businessName String?
   businessType String?
+  businessRepresentative String?
+  businessAddress String?
+  businessNif String?
+  businessRccm String?
+  businessRevision Int @default(1)
   language String @default("fr")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -321,7 +326,15 @@ model BusinessPricingApproval {
  businessName String
  businessType String
  approved Boolean
+ status String @default("REVOKED")
+ revision Int @default(0)
+ requestId String? @unique
+ submittedAt DateTime?
+ reviewedAt DateTime?
+ reviewedBy String?
+ reason String?
  updatedAt DateTime @updatedAt
+ @@index([status,submittedAt])
  @@map("business_pricing_approvals")
 }
 

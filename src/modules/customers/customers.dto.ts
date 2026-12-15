@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
-export const BUSINESS_TYPES=['HOTEL','RESTAURANT','CAFE','CATERING','OTHER'] as const;
+import { BUSINESS_TYPES } from './business.policy';
+export { BUSINESS_TYPES } from './business.policy';
 export const LANGUAGES=['fr','ln','sw'] as const;
 const trim=({value}:{value:unknown})=>typeof value==='string'?value.trim():value;
 export class CustomerProfileDto {
@@ -11,6 +12,10 @@ export class CustomerProfileDto {
  @ApiPropertyOptional({nullable:true,description:'Adresse de contact non vérifiée, distincte des identifiants de connexion'}) @IsOptional() @Transform(({value})=>typeof value==='string'?value.trim():value) @IsEmail() @MaxLength(254) email?:string|null;
  @ApiPropertyOptional({nullable:true}) @ValidateIf((_,v)=>v!==undefined&&v!==null) @Transform(trim) @IsString() @MinLength(1) @MaxLength(180) businessName?:string|null;
  @ApiPropertyOptional({enum:[...BUSINESS_TYPES],nullable:true}) @ValidateIf((_,v)=>v!==undefined&&v!==null) @IsIn([...BUSINESS_TYPES]) businessType?:typeof BUSINESS_TYPES[number]|null;
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(120) businessRepresentative?:string|null;
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(250) businessAddress?:string|null;
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(80) businessNif?:string|null;
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(80) businessRccm?:string|null;
  @ApiPropertyOptional({enum:[...LANGUAGES],default:'fr'}) @ValidateIf((_,v)=>v!==undefined) @IsIn([...LANGUAGES]) language?:typeof LANGUAGES[number];
 }
 export class CustomerAddressDto {

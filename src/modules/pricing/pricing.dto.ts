@@ -19,6 +19,7 @@ export class QuoteDto {
  @ApiProperty() @IsInt() @Min(1) @Max(MAX_QUANTITY) quantity!:number;
 }
 export class ApprovalDto {
+ @ApiProperty({description:'Identifiant du dossier soumis, pour éviter une décision obsolète'}) @IsUUID() requestId!:string;
  @ApiProperty() @IsBoolean() approved!:boolean;
  @ApiProperty() @IsString() @MinLength(5) @MaxLength(500) reason!:string;
 }

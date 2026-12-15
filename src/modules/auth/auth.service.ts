@@ -157,24 +157,24 @@ export class AuthService {
     });
     if(!result)throw invalid();
   }
-  async createSession(tx:Prisma.TransactionClient,userId:string) {
+  async createSession(tx:Prisma.TransactionClient,userId:string,mfaVerifiedAt?:Date) {
     const refreshToken=newSecret();
-    const session=await tx.session.create({data:{userId,expiresAt:minutes(30*24*60),tokens:{create:{hash:this.hash('refresh',refreshToken)}}}});
+    const session=await tx.session.create({data:{userId,expiresAt:minutes(mfaVerifiedAt?8*60:30*24*60),mfaVerifiedAt,tokens:{create:{hash:this.hash('refresh',refreshToken)}}}});
     return {sessionId:session.id,userId,refreshToken};
   }
   async tokens(data:{sessionId:string,userId:string,refreshToken:string}) {
     const accessToken=await this.jwt.signAsync({sub:data.userId,sid:data.sessionId});
     return {accessToken,refreshToken:data.refreshToken,tokenType:'Bearer',expiresIn:900};
   }
-  async refresh(token:string,ip:string,role:'CUSTOMER'|'FARMER'|'RIDER'='CUSTOMER') {
+  async refresh(token:string,ip:string,role:'CUSTOMER'|'FARMER'|'RIDER'|'ADMIN'='CUSTOMER') {
     await this.limits.check('refresh:ip',ip,100,300);
     const hash=this.hash('refresh',token);
     const result=await this.db.$transaction(async tx=>{
       const initial=await tx.refreshToken.findUnique({where:{hash}});
       if(!initial) return null;
       await this.lock(tx,'session:'+initial.sessionId);
-      const row=await tx.refreshToken.findUnique({where:{hash},include:{session:{include:{user:{include:{riderIdentity:true}}}}}});
-      if(!row || row.session.revokedAt || row.session.expiresAt<=new Date() || !row.session.user.active || row.session.user.role!==role || (role!=='CUSTOMER'&&!row.session.user.passwordHash) || (role==='RIDER'&&!row.session.user.riderIdentity?.activatedAt)) return null;
+      const row=await tx.refreshToken.findUnique({where:{hash},include:{session:{include:{user:{include:{riderIdentity:true,adminIdentity:true}}}}}});
+      if(!row || row.session.revokedAt || row.session.expiresAt<=new Date() || !row.session.user.active || row.session.user.role!==role || (role!=='CUSTOMER'&&!row.session.user.passwordHash) || (role==='RIDER'&&!row.session.user.riderIdentity?.activatedAt) || (role==='ADMIN'&&(!row.session.mfaVerifiedAt||!row.session.user.adminIdentity?.activatedAt||!row.session.user.adminIdentity?.totpEncrypted))) return null;
       if(row.usedAt){ await tx.session.update({where:{id:row.sessionId},data:{revokedAt:new Date()}}); return null; }
       const refreshToken=newSecret();
       await tx.refreshToken.update({where:{hash},data:{usedAt:new Date()}});

@@ -21,6 +21,8 @@ model User {
   farmerChallenges FarmerChallenge[]
   riderIdentity RiderIdentity?
   riderChallenges RiderChallenge[]
+  adminIdentity AdminIdentity?
+  adminChallenges AdminChallenge[]
   role String @default("CUSTOMER")
   active Boolean @default(true)
   createdAt DateTime @default(now())
@@ -64,6 +66,7 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   revokedAt DateTime?
+  mfaVerifiedAt DateTime?
   tokens RefreshToken[]
   @@index([userId])
   @@map("sessions")
@@ -368,4 +371,37 @@ model RiderLoginAttempt {
   attempts Int @default(0)
   lockedUntil DateTime?
   @@map("rider_login_attempts")
+}
+
+model AdminIdentity {
+ userId String @id
+ user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+ email String @unique
+ firstName String
+ lastName String
+ provisionedAt DateTime @default(now())
+ activatedAt DateTime?
+ totpEncrypted String?
+ lastTotpStep BigInt?
+ @@map("admin_identities")
+}
+model AdminChallenge {
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ purpose String
+ otpHash String?
+ expiresAt DateTime
+ attempts Int @default(0)
+ lockedUntil DateTime?
+ ticketHash String?
+ ticketExpiresAt DateTime?
+ setupEncrypted String?
+ @@id([userId,purpose])
+ @@map("admin_challenges")
+}
+model AdminLoginAttempt {
+ email String @id
+ attempts Int @default(0)
+ lockedUntil DateTime?
+ @@map("admin_login_attempts")
 }

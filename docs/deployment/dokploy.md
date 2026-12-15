@@ -22,3 +22,5 @@ Encoder les caractères réservés dans les URL de connexion ; conserver les mot
 Le service migrate exécute les migrations avant le démarrage de l'API et du worker. Vérifier que ce service termine avec le code 0 après chaque déploiement, puis vérifier `/api/v1/health/ready`. Les volumes `postgres_data` et `redis_data` sont persistants ; ne pas les supprimer lors d'un redéploiement. Ne pas activer Swagger sur une instance publique de production sans contrôle d'accès.
 
 La configuration est un socle à valider sur un serveur réel. Sauvegardes chiffrées, restauration, tests de charge, politiques réseau et publication automatique restent à implémenter avant recette.
+
+Pour l'authentification Admin, définir EMAIL_PROVIDER=resend, RESEND_API_KEY et EMAIL_FROM (expéditeur sur domaine vérifié). Laisser disabled si non configuré. Voir [Admin Auth](../security/admin-auth.md) pour le bootstrap et TOTP. Ne jamais publier les clés.

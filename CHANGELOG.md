@@ -1,3 +1,10 @@
+# 0.3.0-alpha.8 — Authentification Admin
+
+- Provisionnement du premier super-admin par CLI, comptes secondaires par super-admin, activation email et enrôlement TOTP.
+- Connexion mot de passe puis MFA, secret TOTP chiffré, protection anti-rejeu, sessions Admin de 8 h et garde MFA obligatoire.
+- Récupération email sans suppression du MFA, révocation des sessions, audit, limites Redis et migration additive.
+- Adaptateur Resend HTTP et configuration Docker ; envoi réel non testé. Tests unitaires ajoutés.
+
 # 0.3.0-alpha.7 — Authentification Rider
 
 - Provisionnement administratif avec permission riders.provision, matricule unique, identité initiale et audit.

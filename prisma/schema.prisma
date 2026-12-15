@@ -20,6 +20,7 @@ model User {
   farmerIdentity FarmerIdentity?
   farmerChallenges FarmerChallenge[]
   riderIdentity RiderIdentity?
+  riderOperation RiderOperation?
   riderChallenges RiderChallenge[]
   adminIdentity AdminIdentity?
   adminChallenges AdminChallenge[]
@@ -508,4 +509,21 @@ model LoginEvent {
  @@index([userId,createdAt])
  @@index([role,outcome,createdAt])
  @@map("login_events")
+}
+
+model RiderOperation {
+ userId String @id
+ user User @relation(fields:[userId],references:[id],onDelete:Restrict)
+ zone String?
+ available Boolean @default(false)
+ availabilityChangedAt DateTime?
+ currentMissionId String? @unique
+ lastLatitude Float?
+ lastLongitude Float?
+ lastAccuracy Float?
+ locationObservedAt DateTime?
+ locationReceivedAt DateTime?
+ updatedAt DateTime @updatedAt
+ @@index([zone,available])
+ @@map("rider_operations")
 }

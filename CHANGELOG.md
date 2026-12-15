@@ -1,3 +1,10 @@
+# 0.3.0-alpha.15 — Profil Rider et opérations
+
+- Répertoire complet et identité administrative protégée ; profil et véhicule distincts de la disponibilité.
+- Zone attribuée par administration, état de disponibilité, dernière position déclarée horodatée et permission de consultation dédiée.
+- Contrôles de conformité et de fraîcheur avant affectation future, arrêt du suivi hors service et réinitialisation lors d'une suspension ou modification de profil.
+- Migration additive, tests de politique et documentation ; CI à confirmer. Le moteur de missions reste à développer.
+
 # 0.3.0-alpha.14 — Profil Farmer et collecte
 
 - Consultation de l'identité dès l'inscription et profil professionnel enrichi (description, ville, repère, instructions, GPS facultatif par paire).

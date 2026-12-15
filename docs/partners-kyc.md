@@ -15,3 +15,5 @@ Une demande est liée à une révision et à un instantané du profil. Toute mod
 Les mutations utilisent provisoirement le verrou transactionnel global des habilitations, choix simple pour garantir la cohérence avec les changements de rôle. À mesurer lors des tests de charge. L'upload sécurisé des pièces relève de la phase Media/S3 suivante.
 
 Alpha.14 : inscription autonome Farmer ; Rider provisionné par Admin. Voir [profil Farmer](farmer-profile.md). Le numéro de reversement n'est plus modifiable via PUT farmers/me ; les valeurs existantes sont conservées, le futur workflow est à l'étape 17. Un profil Farmer complet est exigé pour une nouvelle soumission KYC ou une décision. Les validations de pièces privées et le téléchargement existent déjà via le module Media, mais le KYC multipièces reste à développer. Aucun paiement réel.
+
+Alpha.15 : identité Rider sous contrôle Kitunga, zone et disponibilité indépendantes du KYC. Voir [opérations Rider](rider-operations.md). Les profils Rider incomplets ou incohérents ne peuvent être soumis ni validés.

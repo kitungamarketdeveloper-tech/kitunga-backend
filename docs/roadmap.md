@@ -14,8 +14,9 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 10 | Users/RBAC/sessions, registre de connexion | Implémenté alpha.11, Backend CI #7 réussie |
 | 11 | Profils acheteurs, contacts et adresses de livraison | Implémenté alpha.12, Backend CI #8 réussie |
 | 12 | Organisations et éligibilité B2B | Implémenté alpha.13, Backend CI #9 réussie |
-| 13 | Profil Farmer et lieu de collecte | Implémenté alpha.14, CI à vérifier |
-| 14–17 | Rider/disponibilité, Media, KYC multipièces, destinations Mobile Money | À enrichir |
+| 13 | Profil Farmer et lieu de collecte | Implémenté alpha.14, Backend CI #10 réussie |
+| 14 | Profils Rider, disponibilité et localisation | Implémenté alpha.15, CI à vérifier |
+| 15–17 | Media, KYC multipièces, destinations Mobile Money | À enrichir |
 | 18–23 | Catégories/unités, catalogue, stock, pricing, recherche/accueil, favoris | À enrichir (Inventory déjà rédigé) |
 | 24–25 | Panier, checkout et commandes | À faire |
 | 26–32 | Géolocalisation/collecte, zones, préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
@@ -24,4 +25,4 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 14 profils Rider et disponibilité. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 15 médias et stockage S3. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

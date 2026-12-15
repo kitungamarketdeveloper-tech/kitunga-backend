@@ -136,6 +136,7 @@ model CustomerProfile {
   updatedAt DateTime @updatedAt
   addresses CustomerAddress[]
   favorites CustomerFavorite[]
+  carts ShoppingCart[]
   pricingApproval BusinessPricingApproval?
   @@map("customer_profiles")
 }
@@ -272,6 +273,7 @@ model Product {
  inventory Inventory?
  prices PriceVersion[]
  favorites CustomerFavorite[]
+ cartLines CartLine[]
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  @@index([farmerId,createdAt])
@@ -346,6 +348,7 @@ model PriceVersion {
  current Boolean @default(true)
  createdAt DateTime @default(now())
  retiredAt DateTime?
+ cartLines CartLine[]
  @@index([productId,createdAt])
  @@map("price_versions")
 }
@@ -675,4 +678,36 @@ model CustomerFavorite {
  @@index([customerId,createdAt,productId])
  @@index([productId])
  @@map("customer_favorites")
+}
+
+model ShoppingCart {
+ id String @id @default(uuid())
+ customerId String
+ customer CustomerProfile @relation(fields:[customerId],references:[userId],onDelete:Cascade)
+ segment String
+ currency String
+ revision Int @default(0)
+ lines CartLine[]
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@unique([customerId,segment,currency])
+ @@map("shopping_carts")
+}
+model CartLine {
+ id String @id @default(uuid())
+ cartId String
+ cart ShoppingCart @relation(fields:[cartId],references:[id],onDelete:Cascade)
+ productId String
+ product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+ priceId String
+ price PriceVersion @relation(fields:[priceId],references:[id],onDelete:Restrict)
+ saleUnit String
+ stockPerSale Int
+ quantity Int
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ @@unique([cartId,productId,saleUnit,stockPerSale])
+ @@index([productId])
+ @@index([priceId])
+ @@map("cart_lines")
 }

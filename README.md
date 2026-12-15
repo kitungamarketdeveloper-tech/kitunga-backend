@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.24 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.25 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -108,3 +108,6 @@ Voir [Market discovery](docs/market-discovery.md).
 
 ### Favoris Market
 Voir [favoris](docs/favorites.md).
+
+### Panier Market
+Voir [panier persistant](docs/cart.md). Les paniers sont séparés par segment et devise ; la validation finale et la réservation du stock seront réalisées au checkout.

@@ -33,7 +33,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm test:e2e
-      - name: Apply migrations and test inventory and pricing transactions
+      - name: Apply migrations and test inventory, pricing and Market transactions
         env:
           DATABASE_URL: postgresql://kitunga_ci:kitunga_ci_test_only@localhost:5432/kitunga_inventory_ci?schema=public
           RUN_DB_INTEGRATION: '1'

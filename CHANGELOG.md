@@ -1,3 +1,9 @@
+# 0.3.0-alpha.25 — Panier Market
+
+- Panier persistant par client/segment/devise, conditionnements distincts, quantités absolues, révision optimiste et regroupement Farmer.
+- Recalcul des paliers, stock cumulé, détection des versions tarifaires modifiées, réacceptation explicite ; contrôle KYC et B2B, masquage des produits indisponibles.
+- Devis strict interne pour checkout, aucun débit ni réservation au panier. Migration et tests unitaires/PostgreSQL ; CI à confirmer.
+
 # 0.3.0-alpha.24 — Favoris Market
 
 - Favoris privés persistants par client et produit, communs B2C/B2B, mutations idempotentes, limite 500.

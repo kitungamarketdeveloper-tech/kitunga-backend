@@ -8,6 +8,7 @@ import { digest, equalDigest, newOtp, newSecret } from './auth.crypto';
 import { AuthService } from './auth.service';
 import { SmsSender } from './sms.service';
 import { AuthRateLimit } from './rate-limit.service';
+import { sessionContext } from './session.policy';
 import { recoveryState } from './market-auth.policy';
 import { farmerAccount, farmerEligible, farmerChallengeOwner, farmerScopes, farmerPasswordScope, type FarmerPurpose } from './farmer-auth.policy';
 import type { FarmerEnrollDto, FarmerTicketDto } from './farmer-auth.dto';
@@ -65,7 +66,7 @@ export class FarmerAuthService {
   const row=await tx.farmerChallenge.findUnique({where:{phone_purpose:{phone,purpose}}});
   if(!row||!farmerChallengeOwner(purpose,row.userId,userId)||recoveryState(row,new Date(),'ticket')!=='ok'||!row.ticketHash||!equalDigest(row.ticketHash,this.hash(farmerScopes(phone,purpose).ticket,ticket)))throw invalid();
  }
- async enroll(dto:FarmerEnrollDto,ip:string){
+ async enroll(dto:FarmerEnrollDto,ip:string,agent?:string){
   const {phone,password,ticket,firstName,lastName,farmName}=dto;
   await this.limit('enroll',phone,ip,5);
   await this.ticket(this.db,phone,'ENROLL',ticket,null);
@@ -81,25 +82,27 @@ export class FarmerAuthService {
    await tx.enrollment.deleteMany({where:{phone}});
    await tx.farmerLoginAttempt.deleteMany({where:{phone}});
    await tx.accessAudit.create({data:{actorId:id,targetId:id,action:'FARMER_ENROLLED',details:{method:'SMS'}}});
-   return this.auth.createSession(tx,id);
+   return this.auth.createSession(tx,id,undefined,{role:'FARMER',stage:'ENROLL',identifier:phone,context:sessionContext(ip,agent)});
   });
   return this.auth.tokens(session);
  }
- async login(phone:string,password:string,ip:string){
+ async login(phone:string,password:string,ip:string,agent?:string){
   await this.limit('login',phone,ip);
   const result=await this.db.$transaction(async tx=>{
    await this.lock(tx,phone);
    const previous=await tx.farmerLoginAttempt.findUnique({where:{phone}});
-   if(previous?.lockedUntil&&previous.lockedUntil>new Date())return 'locked' as const;
    const user=await tx.user.findUnique({where:{phone}});
+   const event={role:'FARMER' as const,stage:'PASSWORD' as const,identifier:phone,userId:user?.role==='FARMER'?user.id:null,context:sessionContext(ip,agent)};
+   if(previous?.lockedUntil&&previous.lockedUntil>new Date()){await this.auth.recordLogin(tx,{...event,outcome:'LOCKED'});return 'locked' as const;}
    if(!farmerAccount(user)||!user.passwordHash||!await argon2.verify(user.passwordHash,this.hash(farmerPasswordScope(user.id),password))){
     const attempts=(previous?.lockedUntil?0:previous?.attempts??0)+1;
     const data={attempts,lockedUntil:attempts>=5?minutes(15):null};
     await tx.farmerLoginAttempt.upsert({where:{phone},create:{phone,...data},update:data});
+    await this.auth.recordLogin(tx,{...event,outcome:attempts>=5?'LOCKED':'FAILED'});
     return attempts>=5?'locked' as const:'invalid' as const;
    }
    await tx.farmerLoginAttempt.deleteMany({where:{phone}});
-   return this.auth.createSession(tx,user.id);
+   return this.auth.createSession(tx,user.id,undefined,{role:'FARMER',stage:'PASSWORD',identifier:phone,context:sessionContext(ip,agent)});
   });
   if(result==='locked')throw locked();
   if(result==='invalid')throw invalid();

@@ -1,3 +1,10 @@
+# 0.3.0-alpha.11 — Users, RBAC et sessions
+
+- Répertoire enrichi des identités, recherche et filtre de statut.
+- Sessions avec métadonnées observées, activité, révocation individuelle et personnelle, droits distincts.
+- Registre des connexions et échecs des quatre rôles, MFA et refresh rejoué. Aucun secret dans les réponses.
+- Migration additive, tests de politique et d'appartenance de session, documentation. CI à confirmer.
+
 # 0.3.0-alpha.10 — PIN financier et Twilio SMS
 
 - Adaptateur Twilio Programmable Messaging HTTP, configuration Docker, limites globales et par destinataire, erreurs masquées.

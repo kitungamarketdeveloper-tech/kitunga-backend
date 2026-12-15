@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.10 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.11 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -72,3 +72,6 @@ Voir [documentation Pricing](docs/pricing.md).
 
 ### Sécurité financière Farmer
 Voir [PIN financier et Twilio](docs/security/financial-pin.md). Aucun retrait réel n'est exécuté à cette étape.
+
+### Répertoire, sessions et sécurité
+Voir [sessions et registre de connexion](docs/security/sessions.md). Les métadonnées sont réservées aux utilisateurs concernés et administrateurs habilités.

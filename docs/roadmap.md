@@ -10,8 +10,8 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 06 | Auth Rider : provisionnement administratif, activation et récupération SMS | Implémenté alpha.7, Backend CI #3 réussie |
 | 07 | Auth Admin/MFA/Email | Implémenté alpha.8, Backend CI #4 réussie |
 | 08 | Récupération, changement de téléphone Market/Farmer et changement des secrets | Implémenté alpha.9, Backend CI #5 réussie |
-| 09 | PIN financier Farmer et adaptateur SMS Twilio | Implémenté alpha.10, CI à vérifier |
-| 10 | Users/RBAC/sessions | À enrichir |
+| 09 | PIN financier Farmer et adaptateur SMS Twilio | Implémenté alpha.10, Backend CI #6 réussie |
+| 10 | Users/RBAC/sessions, registre de connexion | Implémenté alpha.11, CI à vérifier |
 | 11–17 | Customers/adresses, organisations, Farmer, Rider/disponibilité, Media, KYC multipièces, destinations Mobile Money | À enrichir |
 | 18–23 | Catégories/unités, catalogue, stock, pricing, recherche/accueil, favoris | À enrichir (Inventory déjà rédigé) |
 | 24–25 | Panier, checkout et commandes | À faire |
@@ -21,4 +21,4 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 10 Users, RBAC et sessions. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 11 profils clients et adresses de livraison. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

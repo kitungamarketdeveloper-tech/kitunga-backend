@@ -7,6 +7,7 @@ import { AUTH_CONFIG,type AuthConfig } from './auth.config';
 import { digest,equalDigest,newSecret } from './auth.crypto';
 import { AuthService } from './auth.service';
 import { AuthRateLimit } from './rate-limit.service';
+import { sessionContext } from './session.policy';
 import { EmailSender } from './email.service';
 import { adminEligible,adminScope,adminPasswordScope,type AdminPurpose } from './admin-auth.policy';
 import { acceptedTotpStep,base32,decryptTotp,encryptTotp,newTotpSecret } from './admin-totp';
@@ -104,41 +105,48 @@ export class AdminAuthService {
    await tx.accessAudit.create({data:{actorId:a.userId,targetId:a.userId,action:'ADMIN_ACTIVATED',details:{mfa:'TOTP'}}});return true;
   });if(!result)throw invalid();
  }
- async login(email:string,password:string,ip:string){
+ async login(email:string,password:string,ip:string,agent?:string){
   await this.limit('login',email,ip);
   const ticket=newSecret();
   const result=await this.locked(async tx=>{
    const previous=await tx.adminLoginAttempt.findUnique({where:{email}});
-   if(previous?.lockedUntil&&previous.lockedUntil>new Date())return 'locked';
    const a=await this.account(tx,email);
+   const event={role:'ADMIN' as const,stage:'PASSWORD' as const,identifier:email,userId:a?.user.role==='ADMIN'?a.userId:null,context:sessionContext(ip,agent)};
+   if(previous?.lockedUntil&&previous.lockedUntil>new Date()){await this.auth.recordLogin(tx,{...event,outcome:'LOCKED'});return 'locked';}
    if(!a||!adminEligible(a,'LOGIN')||!a.user.passwordHash||!await argon2.verify(a.user.passwordHash,this.hash(adminPasswordScope(a.userId),password))){
     const attempts=(previous?.lockedUntil?0:previous?.attempts??0)+1,data={attempts,lockedUntil:attempts>=5?minutes(15):null};
     await tx.adminLoginAttempt.upsert({where:{email},create:{email,...data},update:data});
+    await this.auth.recordLogin(tx,{...event,outcome:attempts>=5?'LOCKED':'FAILED'});
     if(a)await tx.accessAudit.create({data:{actorId:a.userId,targetId:a.userId,action:'ADMIN_LOGIN_FAILED',details:{stage:'PASSWORD'}}});
     return attempts>=5?'locked':'invalid';
    }
    const userId=a.userId,purpose='LOGIN',where={userId_purpose:{userId,purpose}},old=await tx.adminChallenge.findUnique({where});
-   if(old?.lockedUntil&&old.lockedUntil>new Date())return 'locked';
+   if(old?.lockedUntil&&old.lockedUntil>new Date()){await this.auth.recordLogin(tx,{...event,outcome:'LOCKED'});return 'locked';}
    await tx.adminLoginAttempt.deleteMany({where:{email}});
    const data={otpHash:null,expiresAt:minutes(5),attempts:old&&!old.lockedUntil?old.attempts:0,lockedUntil:null,ticketHash:this.hash(adminScope(userId,'LOGIN','ticket'),ticket),ticketExpiresAt:minutes(5),setupEncrypted:null};
-   await tx.adminChallenge.upsert({where,create:{userId,purpose,...data},update:data});return 'ok';
+   await tx.adminChallenge.upsert({where,create:{userId,purpose,...data},update:data});await this.auth.recordLogin(tx,{...event,outcome:'MFA_REQUIRED'});return 'ok';
   });
   if(result==='locked')throw locked();if(result!=='ok')throw invalid();return {mfaRequired:true,ticket,expiresIn:300};
  }
- async mfa(dto:AdminMfaDto,ip:string){
+ async mfa(dto:AdminMfaDto,ip:string,agent?:string){
   await this.limit('mfa',dto.email,ip);
   const result=await this.locked(async tx=>{
-   const a=await this.account(tx,dto.email);if(!a||!adminEligible(a,'LOGIN')||!a.totpEncrypted)throw invalid();
-   const row=await this.ticket(tx,a.userId,'LOGIN',dto.ticket);
+   const a=await this.account(tx,dto.email);
+   const event={role:'ADMIN' as const,stage:'MFA' as const,identifier:dto.email,userId:a?.user.role==='ADMIN'?a.userId:null,context:sessionContext(ip,agent)};
+   if(!a||!adminEligible(a,'LOGIN')||!a.totpEncrypted){await this.auth.recordLogin(tx,{...event,outcome:'FAILED'});return null;}
+   const row=await tx.adminChallenge.findUnique({where:{userId_purpose:{userId:a.userId,purpose:'LOGIN'}}});
+   const state=row?recoveryState(row,new Date(),'ticket'):'invalid';
+   if(!row||state!=='ok'||!row.ticketHash||!equalDigest(row.ticketHash,this.hash(adminScope(a.userId,'LOGIN','ticket'),dto.ticket))){await this.auth.recordLogin(tx,{...event,outcome:state==='locked'?'LOCKED':'FAILED'});return null;}
    const step=acceptedTotpStep(decryptTotp(a.totpEncrypted,this.cfg.pepper,a.userId),dto.code,new Date(),a.lastTotpStep);
    if(step===null){
     const attempts=row.attempts+1;await tx.adminChallenge.update({where:{userId_purpose:{userId:a.userId,purpose:'LOGIN'}},data:{attempts,lockedUntil:attempts>=5?minutes(15):null}});
+    await this.auth.recordLogin(tx,{...event,outcome:attempts>=5?'LOCKED':'FAILED'});
     await tx.accessAudit.create({data:{actorId:a.userId,targetId:a.userId,action:'ADMIN_LOGIN_FAILED',details:{stage:'MFA'}}});return null;
    }
    await tx.adminIdentity.update({where:{userId:a.userId},data:{lastTotpStep:step}});
    await tx.adminChallenge.delete({where:{userId_purpose:{userId:a.userId,purpose:'LOGIN'}}});
    await tx.accessAudit.create({data:{actorId:a.userId,targetId:a.userId,action:'ADMIN_LOGIN',details:{mfa:'TOTP'}}});
-   return this.auth.createSession(tx,a.userId,new Date());
+   return this.auth.createSession(tx,a.userId,new Date(),{role:'ADMIN',stage:'MFA',identifier:dto.email,context:sessionContext(ip,agent)});
   });
   if(!result)throw invalid();return this.auth.tokens(result);
  }

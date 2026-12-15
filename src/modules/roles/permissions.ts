@@ -1,6 +1,6 @@
 export const ROLES = ['CUSTOMER','FARMER','RIDER','ADMIN'] as const;
 export type Role = typeof ROLES[number];
-export const PERMISSIONS = ['users.read','users.manage','sessions.revoke','audit.read','customers.read','farmers.read','riders.read','riders.provision','kyc.read','kyc.review','catalog.read','catalog.manage','inventory.read','pricing.read','pricing.approve'] as const;
+export const PERMISSIONS = ['users.read','users.manage','sessions.revoke','sessions.read','security.read','audit.read','customers.read','farmers.read','riders.read','riders.provision','kyc.read','kyc.review','catalog.read','catalog.manage','inventory.read','pricing.read','pricing.approve'] as const;
 export type Permission = typeof PERMISSIONS[number];
 export interface Principal { role:string; active:boolean; superAdmin:boolean; permissions:{permission:string}[] }
 export function can(principal:Principal, permission:Permission):boolean {

@@ -4,18 +4,37 @@ import * as argon2 from 'argon2';
 import { newSecret } from '../auth/auth.crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { can, type Permission, type Role } from '../roles/permissions';
-import type { ListUsersDto } from './users.dto';
-const select={id:true,phone:true,role:true,active:true,superAdmin:true,createdAt:true,updatedAt:true,permissions:{select:{permission:true}}} satisfies Prisma.UserSelect;
+import { SessionQueryDto,type ListUsersDto,type LoginEventQueryDto } from './users.dto';
+import { accountStatus,sessionStatus } from '../auth/session.policy';
+import type { AuthRequest } from '../auth/auth.guard';
+const select={id:true,phone:true,role:true,active:true,superAdmin:true,createdAt:true,updatedAt:true,permissions:{select:{permission:true}},passwordHash:true,customerProfile:{select:{displayName:true,firstName:true,lastName:true,businessName:true}},farmerIdentity:{select:{firstName:true,lastName:true,farmName:true}},riderIdentity:{select:{firstName:true,lastName:true,employeeCode:true,activatedAt:true}},adminIdentity:{select:{firstName:true,lastName:true,email:true,activatedAt:true}},sessions:{where:{lastSeenAt:{not:null}},orderBy:{lastSeenAt:'desc'},take:1,select:{lastSeenAt:true}}} satisfies Prisma.UserSelect;
+type DirectoryUser=Prisma.UserGetPayload<{select:typeof select}>;
+function directory(row:DirectoryUser){const {passwordHash,sessions,...safe}=row;return {...safe,status:accountStatus(row),lastActivityAt:sessions[0]?.lastSeenAt??null};}
+const sessionSelect={id:true,createdAt:true,lastSeenAt:true,originIp:true,userAgent:true,expiresAt:true,revokedAt:true,mfaVerifiedAt:true} satisfies Prisma.SessionSelect;
+const loginSelect={id:true,userId:true,role:true,outcome:true,stage:true,originIp:true,userAgent:true,sessionId:true,createdAt:true} satisfies Prisma.LoginEventSelect;
+const pending:Prisma.UserWhereInput={OR:[{role:'FARMER',passwordHash:null},{role:'RIDER',OR:[{passwordHash:null},{riderIdentity:{is:null}},{riderIdentity:{is:{activatedAt:null}}}]},{role:'ADMIN',OR:[{passwordHash:null},{adminIdentity:{is:null}},{adminIdentity:{is:{activatedAt:null}}}]}]};
 @Injectable()
 export class UsersService {
   constructor(private readonly db:PrismaService){}
   async list(q:ListUsersDto){
-    const where:Prisma.UserWhereInput={role:q.role,phone:q.phone?{contains:q.phone}:undefined};
+    const s=q.search,contains=s?{contains:s,mode:'insensitive' as const}:undefined;
+    const filters:Prisma.UserWhereInput[]=[];
+    if(q.status==='SUSPENDED')filters.push({active:false});
+    if(q.status==='ACTIVE')filters.push({active:true,NOT:pending});
+    if(q.status==='PENDING_ACTIVATION')filters.push({active:true,...pending});
+    if(contains)filters.push({OR:[{phone:{contains:s}},{customerProfile:{is:{OR:[{displayName:contains},{firstName:contains},{lastName:contains},{businessName:contains}]}}},{farmerIdentity:{is:{OR:[{firstName:contains},{lastName:contains},{farmName:contains}]}}},{riderIdentity:{is:{OR:[{firstName:contains},{lastName:contains},{employeeCode:contains}]}}},{adminIdentity:{is:{OR:[{firstName:contains},{lastName:contains},{email:contains}]}}}]});
+    const where:Prisma.UserWhereInput={role:q.role,phone:q.phone?{contains:q.phone}:undefined,AND:filters};
     const [items,total]=await this.db.$transaction([this.db.user.findMany({where,select,orderBy:[{createdAt:'desc'},{id:'asc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.user.count({where})]);
-    return {items,total,page:q.page,limit:q.limit};
+    return {items:items.map(directory),total,page:q.page,limit:q.limit};
   }
-  async get(id:string){const user=await this.db.user.findUnique({where:{id},select});if(!user)throw new NotFoundException();return user;}
-  async sessions(id:string){await this.get(id);return this.db.session.findMany({where:{userId:id,revokedAt:null,expiresAt:{gt:new Date()}},select:{id:true,expiresAt:true},orderBy:{expiresAt:'desc'},take:100});}
+  async get(id:string){const user=await this.db.user.findUnique({where:{id},select});if(!user)throw new NotFoundException();return directory(user);}
+  async sessions(id:string,q:SessionQueryDto=new SessionQueryDto(),currentId?:string){
+    if(!await this.db.user.findUnique({where:{id},select:{id:true}}))throw new NotFoundException();
+    const now=new Date(),where:Prisma.SessionWhereInput={userId:id,...(q.status==='ACTIVE'?{revokedAt:null,expiresAt:{gt:now}}:q.status==='EXPIRED'?{revokedAt:null,expiresAt:{lte:now}}:q.status==='REVOKED'?{revokedAt:{not:null}}:{})};
+    const [rows,total]=await this.db.$transaction([this.db.session.findMany({where,select:sessionSelect,orderBy:[{createdAt:{sort:'desc',nulls:'last'}},{id:'desc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.session.count({where})]);
+    return {items:rows.map(row=>({...row,status:sessionStatus(row,now),...(currentId?{current:row.id===currentId}:{})})),total,page:q.page,limit:q.limit};
+  }
+  async loginEvents(q:LoginEventQueryDto){const where:Prisma.LoginEventWhereInput={role:q.role,outcome:q.outcome};const [items,total]=await this.db.$transaction([this.db.loginEvent.findMany({where,select:loginSelect,orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.loginEvent.count({where})]);return {items,total,page:q.page,limit:q.limit};}
   async audit(id:string){await this.get(id);return this.db.accessAudit.findMany({where:{targetId:id},orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});}
   private async mutate(actorId:string,targetId:string,permission:Permission,reason:string,operation:(tx:Prisma.TransactionClient,target:Prisma.UserGetPayload<{include:{permissions:true}}>,actor:Prisma.UserGetPayload<{include:{permissions:true}}>)=>Promise<{action:string;details:Prisma.InputJsonObject}>){
     return this.db.$transaction(async tx=>{
@@ -28,7 +47,7 @@ export class UsersService {
       await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${'phone:'+target.phone},0))`;
       const result=await operation(tx,target,actor);
       await tx.accessAudit.create({data:{actorId,targetId,action:result.action,details:{...result.details,reason}}});
-      return tx.user.findUniqueOrThrow({where:{id:targetId},select});
+      return directory(await tx.user.findUniqueOrThrow({where:{id:targetId},select}));
     });
   }
   private async revoke(tx:Prisma.TransactionClient,id:string){await tx.financialPinChallenge.deleteMany({where:{userId:id}});await tx.financialAuthorization.deleteMany({where:{userId:id,consumedAt:null}});await tx.session.updateMany({where:{userId:id,revokedAt:null},data:{revokedAt:new Date()}});}
@@ -61,6 +80,34 @@ export class UsersService {
     await this.revoke(tx,id);
     return {action:'USER_PERMISSIONS',details:{before:target.permissions.map(p=>p.permission),after:permissions}};
   });}
+  private async revokeOne(tx:Prisma.TransactionClient,userId:string,sessionId:string){
+    const row=await tx.session.findFirst({where:{id:sessionId,userId},select:{id:true,revokedAt:true}});if(!row)throw new NotFoundException('Session introuvable');
+    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${'session:'+sessionId},0))`;
+    await tx.session.updateMany({where:{id:sessionId,userId,revokedAt:null},data:{revokedAt:new Date()}});
+    await tx.financialAuthorization.deleteMany({where:{userId,sessionId,consumedAt:null}});
+    await tx.financialPinChallenge.deleteMany({where:{userId,sessionId}});
+    await tx.phoneChange.deleteMany({where:{userId,sessionId}});
+  }
+  revokeSession(actor:string,id:string,sessionId:string,reason:string){return this.mutate(actor,id,'sessions.revoke',reason,async(tx,target,principal)=>{
+    if(target.role==='ADMIN'&&!principal.superAdmin)throw new ForbiddenException();
+    await this.revokeOne(tx,id,sessionId);return {action:'SESSION_REVOKED',details:{sessionId}};
+  });}
+  async revokeOwn(identity:AuthRequest['identity'],sessionId?:string){
+    return this.db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended('kitunga:access-admin',0))`;
+      await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${'phone:'+identity.phone},0))`;
+      for(const sid of [...new Set([identity.sessionId,...(sessionId?[sessionId]:[])])].sort())await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${'session:'+sid},0))`;
+      const user=await tx.user.findUnique({where:{id:identity.userId}}),current=await tx.session.findUnique({where:{id:identity.sessionId}});
+      if(!user?.active||user.role!==identity.role||user.phone!==identity.phone||!current||current.userId!==user.id||current.revokedAt||current.expiresAt<=new Date()||(user.role==='ADMIN'&&!current.mfaVerifiedAt))throw new ForbiddenException();
+      if(sessionId){await this.revokeOne(tx,user.id,sessionId);}else{
+        await tx.session.updateMany({where:{userId:user.id,id:{not:identity.sessionId},revokedAt:null},data:{revokedAt:new Date()}});
+        await tx.financialAuthorization.deleteMany({where:{userId:user.id,sessionId:{not:identity.sessionId},consumedAt:null}});
+        await tx.financialPinChallenge.deleteMany({where:{userId:user.id,sessionId:{not:identity.sessionId}}});
+        await tx.phoneChange.deleteMany({where:{userId:user.id,sessionId:{not:identity.sessionId}}});
+      }
+      await tx.accessAudit.create({data:{actorId:user.id,targetId:user.id,action:sessionId?'SELF_SESSION_REVOKED':'SELF_OTHER_SESSIONS_REVOKED',details:sessionId?{sessionId}:{keptSessionId:identity.sessionId}}});
+    });
+  }
   revokeSessions(actor:string,id:string,reason:string){return this.mutate(actor,id,'sessions.revoke',reason,async(tx,target,principal)=>{
     if(target.role==='ADMIN'&&!principal.superAdmin)throw new ForbiddenException();
     await this.revoke(tx,id);return {action:'SESSIONS_REVOKED',details:{}};

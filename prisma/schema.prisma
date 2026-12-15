@@ -71,8 +71,13 @@ model Session {
   expiresAt DateTime
   revokedAt DateTime?
   mfaVerifiedAt DateTime?
+  createdAt DateTime?
+  lastSeenAt DateTime?
+  originIp String?
+  userAgent String?
   tokens RefreshToken[]
   @@index([userId])
+  @@index([userId,lastSeenAt])
   @@map("sessions")
 }
 model RefreshToken {
@@ -462,4 +467,21 @@ model FinancialAuthorization {
  consumedAt DateTime?
  @@index([userId,expiresAt])
  @@map("financial_authorizations")
+}
+
+model LoginEvent {
+ id String @id @default(uuid())
+ userId String?
+ role String
+ outcome String
+ stage String
+ identifierHash String?
+ originIp String?
+ userAgent String?
+ sessionId String?
+ createdAt DateTime @default(now())
+ @@index([createdAt])
+ @@index([userId,createdAt])
+ @@index([role,outcome,createdAt])
+ @@map("login_events")
 }

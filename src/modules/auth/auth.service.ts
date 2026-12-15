@@ -8,6 +8,7 @@ import { digest, equalDigest, newOtp, newSecret } from './auth.crypto';
 import { SmsSender } from './sms.service';
 import { recoveryState, recoveryScopes, marketAccount } from './market-auth.policy';
 import { AuthRateLimit } from './rate-limit.service';
+import { sessionContext,type SessionContext,type LoginRole,type LoginOutcome,type LoginStage } from './session.policy';
 const minutes = (n:number) => new Date(Date.now()+n*60000);
 const invalid = () => new UnauthorizedException('Identifiants invalides ou expirés');
 const locked = () => new HttpException('Compte temporairement verrouillé',429);
@@ -59,7 +60,7 @@ export class AuthService {
     if(result!=='ok') throw invalid();
     return {ticket,expiresIn:300};
   }
-  async enroll(phone:string,pin:string,ticket:string,ip:string,displayName:string) {
+  async enroll(phone:string,pin:string,ticket:string,ip:string,displayName:string,agent?:string) {
     await this.limit('enroll',phone,ip,5);
     const pinHash = await argon2.hash(this.hash('pin:'+phone,pin),{type:argon2.argon2id});
     const result = await this.db.$transaction(async tx => {
@@ -69,26 +70,28 @@ export class AuthService {
       if(await tx.user.findUnique({where:{phone}})) throw new ConflictException('Compte déjà créé');
       const user=await tx.user.create({data:{phone,pinHash,customerProfile:{create:{displayName}}}});
       await tx.enrollment.delete({where:{phone}});
-      return this.createSession(tx,user.id);
+      return this.createSession(tx,user.id,undefined,{role:'CUSTOMER',stage:'ENROLL',identifier:phone,context:sessionContext(ip,agent)});
     });
     if(!result) throw invalid();
     return this.tokens(result);
   }
-  async login(phone:string,pin:string,ip:string) {
+  async login(phone:string,pin:string,ip:string,agent?:string) {
     await this.limit('login',phone,ip);
     const result=await this.db.$transaction(async tx=>{
       await this.lock(tx,'phone:'+phone);
       const previous=await tx.pinAttempt.findUnique({where:{phone}});
-      if(previous?.lockedUntil && previous.lockedUntil>new Date()) return 'locked' as const;
       const user=await tx.user.findUnique({where:{phone}});
+      const event={role:'CUSTOMER' as const,stage:'PIN' as const,identifier:phone,userId:user?.role==='CUSTOMER'?user.id:null,context:sessionContext(ip,agent)};
+      if(previous?.lockedUntil && previous.lockedUntil>new Date()){await this.recordLogin(tx,{...event,outcome:'LOCKED'});return 'locked' as const;}
       if(!marketAccount(user) || !await argon2.verify(user.pinHash,this.hash('pin:'+phone,pin))) {
         const attempts=(previous?.lockedUntil?0:previous?.attempts??0)+1;
         const data={attempts,lockedUntil:attempts>=5?minutes(15):null};
         await tx.pinAttempt.upsert({where:{phone},create:{phone,...data},update:data});
+        await this.recordLogin(tx,{...event,outcome:attempts>=5?'LOCKED':'FAILED'});
         return attempts>=5?'locked' as const:'invalid' as const;
       }
       await tx.pinAttempt.deleteMany({where:{phone}});
-      return this.createSession(tx,user.id);
+      return this.createSession(tx,user.id,undefined,{role:'CUSTOMER',stage:'PIN',identifier:phone,context:sessionContext(ip,agent)});
     });
     if(result==='locked') throw locked();
     if(result==='invalid') throw invalid();
@@ -158,9 +161,14 @@ export class AuthService {
     });
     if(!result)throw invalid();
   }
-  async createSession(tx:Prisma.TransactionClient,userId:string,mfaVerifiedAt?:Date) {
+  async recordLogin(tx:Prisma.TransactionClient,event:{role:LoginRole;stage:LoginStage;outcome:LoginOutcome;identifier?:string;userId?:string|null;sessionId?:string;context:SessionContext}){
+    const {identifier,context,...data}=event;
+    await tx.loginEvent.create({data:{...data,...context,identifierHash:identifier?this.hash('login-event:'+event.role,identifier):null}});
+  }
+  async createSession(tx:Prisma.TransactionClient,userId:string,mfaVerifiedAt?:Date,login?:{role:LoginRole;stage:LoginStage;identifier:string;context:SessionContext}) {
     const refreshToken=newSecret();
-    const session=await tx.session.create({data:{userId,expiresAt:minutes(mfaVerifiedAt?8*60:30*24*60),mfaVerifiedAt,tokens:{create:{hash:this.hash('refresh',refreshToken)}}}});
+    const session=await tx.session.create({data:{userId,expiresAt:minutes(mfaVerifiedAt?8*60:30*24*60),mfaVerifiedAt,createdAt:new Date(),lastSeenAt:new Date(),...login?.context,tokens:{create:{hash:this.hash('refresh',refreshToken)}}}});
+    if(login)await this.recordLogin(tx,{...login,outcome:'SUCCESS',userId,sessionId:session.id});
     return {sessionId:session.id,userId,refreshToken};
   }
   async tokens(data:{sessionId:string,userId:string,refreshToken:string}) {
@@ -176,10 +184,11 @@ export class AuthService {
       await this.lock(tx,'session:'+initial.sessionId);
       const row=await tx.refreshToken.findUnique({where:{hash},include:{session:{include:{user:{include:{riderIdentity:true,adminIdentity:true}}}}}});
       if(!row || row.session.revokedAt || row.session.expiresAt<=new Date() || !row.session.user.active || row.session.user.role!==role || (role!=='CUSTOMER'&&!row.session.user.passwordHash) || (role==='RIDER'&&!row.session.user.riderIdentity?.activatedAt) || (role==='ADMIN'&&(!row.session.mfaVerifiedAt||!row.session.user.adminIdentity?.activatedAt||!row.session.user.adminIdentity?.totpEncrypted))) return null;
-      if(row.usedAt){ await tx.session.update({where:{id:row.sessionId},data:{revokedAt:new Date()}}); return null; }
+      if(row.usedAt){ await tx.session.update({where:{id:row.sessionId},data:{revokedAt:new Date()}}); await this.recordLogin(tx,{role,stage:'REFRESH',outcome:'REPLAY',userId:row.session.userId,sessionId:row.sessionId,context:sessionContext(ip,undefined)}); return null; }
       const refreshToken=newSecret();
       await tx.refreshToken.update({where:{hash},data:{usedAt:new Date()}});
       await tx.refreshToken.create({data:{hash:this.hash('refresh',refreshToken),sessionId:row.sessionId}});
+      await tx.session.update({where:{id:row.sessionId},data:{lastSeenAt:new Date()}});
       return {sessionId:row.sessionId,userId:row.session.userId,refreshToken};
     });
     if(!result) throw invalid();

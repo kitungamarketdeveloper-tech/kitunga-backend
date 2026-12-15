@@ -16,8 +16,8 @@ export class AdminAuthController {
  @Post('activation/verify') @HttpCode(200) @Header('Cache-Control','no-store') verify(@Body() dto:AdminCodeDto,@Req() req:Request){return this.admin.verify(dto.email,dto.code,'ACTIVATION',this.ip(req));}
  @Post('activation/mfa/setup') @HttpCode(200) @Header('Cache-Control','no-store') setup(@Body() dto:AdminTicketDto,@Req() req:Request){return this.admin.setup(dto,this.ip(req));}
  @Post('activation/complete') @HttpCode(204) @Header('Cache-Control','no-store') async activate(@Body() dto:AdminActivationDto,@Req() req:Request){await this.admin.activate(dto,this.ip(req));}
- @Post('login') @HttpCode(200) @Header('Cache-Control','no-store') login(@Body() dto:AdminPasswordDto,@Req() req:Request){return this.admin.login(dto.email,dto.password,this.ip(req));}
- @Post('mfa/verify') @HttpCode(200) @Header('Cache-Control','no-store') mfa(@Body() dto:AdminMfaDto,@Req() req:Request){return this.admin.mfa(dto,this.ip(req));}
+ @Post('login') @HttpCode(200) @Header('Cache-Control','no-store') login(@Body() dto:AdminPasswordDto,@Req() req:Request){return this.admin.login(dto.email,dto.password,this.ip(req),req.get('user-agent'));}
+ @Post('mfa/verify') @HttpCode(200) @Header('Cache-Control','no-store') mfa(@Body() dto:AdminMfaDto,@Req() req:Request){return this.admin.mfa(dto,this.ip(req),req.get('user-agent'));}
  @Post('password/recovery/request') @HttpCode(202) @Header('Cache-Control','no-store') recover(@Body() dto:AdminEmailDto,@Req() req:Request){return this.admin.request(dto.email,'RECOVERY',this.ip(req));}
  @Post('password/recovery/verify') @HttpCode(200) @Header('Cache-Control','no-store') verifyRecovery(@Body() dto:AdminCodeDto,@Req() req:Request){return this.admin.verify(dto.email,dto.code,'RECOVERY',this.ip(req));}
  @Post('password/recovery/reset') @HttpCode(204) @Header('Cache-Control','no-store') async reset(@Body() dto:AdminResetDto,@Req() req:Request){await this.admin.reset(dto,this.ip(req));}

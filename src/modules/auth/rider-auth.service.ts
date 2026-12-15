@@ -7,6 +7,7 @@ import { digest,equalDigest,newOtp,newSecret } from './auth.crypto';
 import { AuthService } from './auth.service';
 import { SmsSender } from './sms.service';
 import { AuthRateLimit } from './rate-limit.service';
+import { sessionContext } from './session.policy';
 import { recoveryState } from './market-auth.policy';
 import { can } from '../roles/permissions';
 import { riderEligible,riderScopes,riderPasswordScope,type RiderPurpose } from './rider-auth.policy';
@@ -101,17 +102,19 @@ export class RiderAuthService {
    await tx.accessAudit.create({data:{actorId:user.id,targetId:user.id,action:purpose==='ACTIVATION'?'RIDER_ACTIVATED':'RIDER_PASSWORD_RESET',details:{method:'SMS'}}});
   });
  }
- async login(phone:string,password:string,ip:string){
+ async login(phone:string,password:string,ip:string,agent?:string){
   await this.limit('login',phone,ip);
   const result=await this.db.$transaction(async tx=>{
    await this.lock(tx,phone);const previous=await tx.riderLoginAttempt.findUnique({where:{phone}});
-   if(previous?.lockedUntil&&previous.lockedUntil>new Date())return 'locked' as const;
    const user=await this.account(tx,phone);
+   const event={role:'RIDER' as const,stage:'PASSWORD' as const,identifier:phone,userId:user?.role==='RIDER'?user.id:null,context:sessionContext(ip,agent)};
+   if(previous?.lockedUntil&&previous.lockedUntil>new Date()){await this.auth.recordLogin(tx,{...event,outcome:'LOCKED'});return 'locked' as const;}
    if(!user||!riderEligible(user,'RECOVERY')||!user.passwordHash||!await argon2.verify(user.passwordHash,this.hash(riderPasswordScope(user.id),password))){
     const attempts=(previous?.lockedUntil?0:previous?.attempts??0)+1,data={attempts,lockedUntil:attempts>=5?minutes(15):null};
-    await tx.riderLoginAttempt.upsert({where:{phone},create:{phone,...data},update:data});return attempts>=5?'locked' as const:'invalid' as const;
+    await tx.riderLoginAttempt.upsert({where:{phone},create:{phone,...data},update:data});
+    await this.auth.recordLogin(tx,{...event,outcome:attempts>=5?'LOCKED':'FAILED'});return attempts>=5?'locked' as const:'invalid' as const;
    }
-   await tx.riderLoginAttempt.deleteMany({where:{phone}});return this.auth.createSession(tx,user.id);
+   await tx.riderLoginAttempt.deleteMany({where:{phone}});return this.auth.createSession(tx,user.id,undefined,{role:'RIDER',stage:'PASSWORD',identifier:phone,context:sessionContext(ip,agent)});
   });
   if(result==='locked')throw locked();if(result==='invalid')throw invalid();return this.auth.tokens(result);
  }

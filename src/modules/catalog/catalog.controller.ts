@@ -2,13 +2,16 @@ import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Patch, Post, Put, 
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthGuard, type AuthRequest } from '../auth/auth.guard';
 import { PermissionsGuard, RequirePermission } from '../roles/permissions.guard';
-import { ActivationDto, CatalogQuery, CategoryDto, ModerationDto, ProductDto, UNITS } from './catalog.dto';
+import { ActivationDto, CatalogQuery, CategoryDto, CategoryUpdateDto, ModerationDto, ProductDto, UNITS } from './catalog.dto';
+import { UNIT_DEFINITIONS } from './category.policy';
 import { CatalogService } from './catalog.service';
 @ApiTags('Catalogue') @Controller('catalog')
 export class CatalogController {
  constructor(private readonly svc:CatalogService){}
  @Get('categories') categories(){return this.svc.categories();}
  @Get('units') units(){return UNITS;}
+ @Get('unit-definitions') unitDefinitions(){return UNIT_DEFINITIONS;}
+ @Get('categories/:id') category(@Param('id',ParseUUIDPipe) id:string){return this.svc.category(id);}
  @Get('products') list(@Query() q:CatalogQuery){return this.svc.list(q,'public');}
  @Get('products/:id') get(@Param('id',ParseUUIDPipe) id:string){return this.svc.get(id,'public');}
  @Get('products/:id/images/:mediaId') @Header('Cache-Control','no-store') image(@Param('id',ParseUUIDPipe) id:string,@Param('mediaId',ParseUUIDPipe) mediaId:string){return this.svc.image(id,mediaId);}
@@ -26,6 +29,8 @@ export class FarmerCatalogController {
 export class AdminCatalogController {
  constructor(private readonly svc:CatalogService){}
  @Get('categories') @RequirePermission('catalog.read') categories(){return this.svc.categories(true);}
+ @Get('categories/:id') @RequirePermission('catalog.read') category(@Param('id',ParseUUIDPipe) id:string){return this.svc.category(id,true);}
+ @Put('categories/:id') @RequirePermission('catalog.manage') updateCategory(@Req() r:AuthRequest,@Param('id',ParseUUIDPipe) id:string,@Body() dto:CategoryUpdateDto){return this.svc.updateCategory(r.identity.userId,id,dto);}
  @Post('categories') @RequirePermission('catalog.manage') create(@Req() r:AuthRequest,@Body() dto:CategoryDto){return this.svc.createCategory(r.identity.userId,dto);}
  @Patch('categories/:id/active') @RequirePermission('catalog.manage') active(@Req() r:AuthRequest,@Param('id',ParseUUIDPipe) id:string,@Body() dto:ActivationDto){return this.svc.categoryStatus(r.identity.userId,id,dto.active);}
  @Get('products') @RequirePermission('catalog.read') list(@Query() q:CatalogQuery){return this.svc.list(q,'admin');}

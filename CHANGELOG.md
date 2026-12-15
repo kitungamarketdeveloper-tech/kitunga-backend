@@ -1,3 +1,9 @@
+# 0.3.0-alpha.19 — Catégories et unités de vente
+
+- Catégories hiérarchiques (deux niveaux), ordre, description, image référencée et unités autorisées modifiables.
+- Cageot ajouté au référentiel, contrôles des unités au produit, tarif et devis ; retrait interdit si unité utilisée.
+- Migration additive préservant les identifiants et les unités historiques utilisées, tests unitaires et services simulés ; CI à confirmer.
+
 # 0.3.0-alpha.18 — Mobile Money, WebP et KYC B2B
 
 - Référentiel M-Pesa, Orange Money, Airtel Money avec logos administrables et compression WebP centralisée (originaux KYC préservés).

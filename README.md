@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.18 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.19 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -90,3 +90,6 @@ Voir [configuration, images et nettoyage](docs/media.md).
 
 ### Mobile Money et WebP
 Voir [destinations et opérateurs](docs/payout-destinations.md). FlexPaie reste à intégrer en phase 6.
+
+### Catégories et unités
+Voir [référentiel catalogue](docs/category-units.md).

@@ -21,8 +21,9 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 17 | Destinations de reversement Mobile Money, logos et WebP | Implémenté alpha.18, CI #14 réussie |
 | 18 | Catégories, sous-catégories et unités autorisées | Implémenté alpha.19, CI #15 réussie |
 | 19 | Catalogue, galerie et publication KYC | Implémenté alpha.20, CI #16 réussie |
-| 20 | Stock, ajustements idempotents et réservations transactionnelles | Implémenté alpha.21, CI à vérifier |
-| 21–23 | Pricing, recherche/accueil, favoris | À enrichir |
+| 20 | Stock, ajustements idempotents et réservations transactionnelles | Implémenté alpha.21 ; CI #17 : 191 tests unitaires OK, migration Admin bloquante corrigée alpha.22, nouvelle CI requise |
+| 21 | Conditionnements multiples, tarifs et devis groupés | Implémenté alpha.22, CI à vérifier |
+| 22–23 | Recherche/accueil, favoris | À enrichir |
 | 24–25 | Panier, checkout et commandes | À faire |
 | 26–32 | Géolocalisation/collecte, zones, préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
 | 33–40 | Ledger, wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
@@ -30,4 +31,4 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 21 conditionnements et tarification B2C/B2B. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 22 recherche, filtres et accueil Market, après validation de la CI PostgreSQL. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

@@ -1,3 +1,10 @@
+# 0.3.0-alpha.22 — Conditionnements et tarification
+
+- Identité tarifaire incluant la capacité, enregistrement groupé atomique, versions courantes indépendantes et audit.
+- Devis groupé (devise et segment uniques), contrôle du stock cumulé par produit, offres avec minimum et maximum d'achat.
+- Correction de la faute SQL dans la migration Admin (CI #17 : 191 tests unitaires réussis, migrations bloquées), normalisation du bloc DECLARE Farmer. Historique préproduction corrigé ; ne pas réécrire les migrations appliquées en production.
+- Tests unitaires et intégration PostgreSQL étendue ; nouvelle CI à confirmer.
+
 # 0.3.0-alpha.21 — Stocks et réservations transactionnelles
 
 - Ajustements idempotents via requestId, liste Farmer, historique des réservations et seuils audités.

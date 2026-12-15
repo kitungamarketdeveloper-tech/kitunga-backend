@@ -9,7 +9,7 @@ ALTER TABLE "partner_profiles"
 -- Replace only the original composite role/field constraint. Its generated name is not contractual.
 DO $$
 DECLARE constraint_name text;
-DECLARE found_count integer;
+ found_count integer;
 BEGIN
  SELECT count(*),min(conname) INTO found_count,constraint_name FROM pg_constraint
  WHERE conrelid='partner_profiles'::regclass AND contype='c'

@@ -18,7 +18,7 @@ CREATE TABLE "admin_challenges" (
 );
 CREATE TABLE "admin_login_attempts" (
  "email" TEXT PRIMARY KEY CHECK ("email"=LOWER("email")),
- "attempts" INTEGER NOT NULL DEFAULT 0 CHECK ("attempts">=0"), "lockedUntil" TIMESTAMP(3)
+ "attempts" INTEGER NOT NULL DEFAULT 0 CHECK ("attempts">=0), "lockedUntil" TIMESTAMP(3)
 );
 UPDATE "users" SET "passwordHash"=NULL WHERE "role"='ADMIN';
 UPDATE "sessions" SET "revokedAt"=CURRENT_TIMESTAMP WHERE "revokedAt" IS NULL AND "userId" IN (SELECT "id" FROM "users" WHERE "role"='ADMIN');

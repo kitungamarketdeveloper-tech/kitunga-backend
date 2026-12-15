@@ -27,3 +27,15 @@ export class PriceQuery {
  @ApiPropertyOptional() @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(10000) page=1;
  @ApiPropertyOptional() @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(100) limit=20;
 }
+
+export class PriceBatchDto{
+ @ApiProperty({type:[PriceDto]}) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({each:true}) @Type(()=>PriceDto) prices!:PriceDto[];
+}
+export class QuoteBatchDto{
+ @ApiProperty({type:[QuoteDto]}) @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ValidateNested({each:true}) @Type(()=>QuoteDto) lines!:QuoteDto[];
+}
+
+export class OfferQuery{
+ @ApiPropertyOptional({enum:[...SEGMENTS]}) @IsOptional() @IsIn([...SEGMENTS]) segment?:string;
+ @ApiPropertyOptional({enum:[...CURRENCIES]}) @IsOptional() @IsIn([...CURRENCIES]) currency?:string;
+}

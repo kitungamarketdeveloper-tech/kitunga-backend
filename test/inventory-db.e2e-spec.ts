@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../src/database/prisma.service';
+import { PricingService } from '../src/modules/pricing/pricing.service';
 import { InventoryService } from '../src/modules/inventory/inventory.service';
 const enabled=process.env.RUN_DB_INTEGRATION==='1';
 (enabled?describe:describe.skip)('Inventory PostgreSQL integration (disposable CI database)',()=>{
@@ -61,6 +62,28 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   expect(await svc.read(id)).toMatchObject({physical:10,reserved:0,available:10});
   expect(await db.stockReservation.findUnique({where:{reference:ref}})).toMatchObject({status:'EXPIRED',settledAt:expect.any(Date)});
  },20000);
+ it('allows multiple capacities, preserves versions and checks aggregate stock across offers',async()=>{
+  const id=await product(100),pricing=new PricingService(db);
+  const dto={segment:'B2C',currency:'USD',saleUnit:'SAC',stockPerSale:20,tiers:[{minQuantity:1,unitAmount:'4000'},{minQuantity:3,unitAmount:'3800'}]};
+  const [a,b]=await pricing.saveMany(id,farmerId,[dto,{...dto,stockPerSale:50,tiers:[{minQuantity:1,unitAmount:'9000'}]}]);
+  expect(a.id).not.toBe(b.id);expect((await pricing.save(id,farmerId,dto)).id).toBe(a.id);
+  const customer=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'test-only',role:'CUSTOMER',customerProfile:{create:{displayName:'CI buyer'}}}});
+  const quote=await pricing.quoteMany(customer.id,[{priceId:a.id,quantity:2},{priceId:b.id,quantity:1}]);
+  expect(quote).toMatchObject({totalAmount:'17000',stockRequirements:[{productId:id,stockQuantity:90}]});
+  await expect(pricing.quoteMany(customer.id,[{priceId:a.id,quantity:3},{priceId:b.id,quantity:1}])).rejects.toThrow('Stock cumulé');
+  const c=await pricing.save(id,farmerId,{...dto,tiers:[{minQuantity:1,unitAmount:'4100'}]});
+  expect(c.id).not.toBe(a.id);expect((await db.priceVersion.findUniqueOrThrow({where:{id:a.id}})).current).toBe(false);
+  expect((await db.priceVersion.findUniqueOrThrow({where:{id:b.id}})).current).toBe(true);
+  await expect(pricing.quote(customer.id,{priceId:a.id,quantity:1})).rejects.toThrow('Tarif indisponible');
+  const wholesale=await pricing.save(id,farmerId,{...dto,segment:'B2B'});
+  await expect(pricing.quote(customer.id,{priceId:wholesale.id,quantity:3})).rejects.toThrow('Tarif professionnel non autorisé');
+  expect((await svc.read(id)).reserved).toBe(0);
+ },20000);
+ it('rejects a batch with an invalid capacity without saving any price',async()=>{
+  const id=await product(10),pricing=new PricingService(db),dto={segment:'B2C',currency:'USD',saleUnit:'SAC',stockPerSale:2,tiers:[{minQuantity:1,unitAmount:'100'}]};
+  await expect(pricing.saveMany(id,farmerId,[dto,{...dto,saleUnit:'KG',stockPerSale:2}])).rejects.toThrow('Facteur de conversion');
+  expect(await db.priceVersion.count({where:{productId:id}})).toBe(0);
+ });
  it('masks products after KYC revision changes but allows releasing existing reservations',async()=>{
   const id=await product(10),ref=randomUUID();await svc.reserve(id,ref,2,future());
   await db.partnerProfile.update({where:{userId_role:{userId:farmerId,role:'FARMER'}},data:{revision:{increment:1}}});

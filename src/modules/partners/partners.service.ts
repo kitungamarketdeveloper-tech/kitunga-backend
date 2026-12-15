@@ -2,11 +2,12 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import { can } from '../roles/permissions';
-import { effectiveKyc, isPartner, validReview, type PartnerRole } from './partner.policy';
+import { effectiveKyc, isPartner, type PartnerRole } from './partner.policy';
 import { farmerProfileComplete,pickupView,pickupSnapshot,validPickupCoordinates } from './farmer-profile.policy';
 import { riderProfileComplete,operationView } from './rider-operation.policy';
-import type { FarmerProfileDto, RiderProfileDto, KycSubmitDto, KycReviewDto, PartnerQueryDto, KycQueryDto } from './partners.dto';
-const publicRequest={id:true,revision:true,status:true,reviewedAt:true,payoutVerified:true,createdAt:true} satisfies Prisma.KycRequestSelect;
+import { KYC_POLICY_VERSION,requirements,validateDocuments,validDocumentMime,documentsApproved,validReplacement } from './kyc-document.policy';
+import type { FarmerProfileDto, RiderProfileDto, KycSubmitDto, KycReviewDto,KycDocumentReviewDto, PartnerQueryDto, KycQueryDto } from './partners.dto';
+const publicRequest={id:true,revision:true,status:true,reviewedAt:true,reviewReason:true,payoutVerified:true,createdAt:true,policyVersion:true,previousRequestId:true,documents:{select:{id:true,kind:true,mediaId:true,required:true,status:true,reason:true,reviewedAt:true},orderBy:{kind:'asc'}}} satisfies Prisma.KycRequestSelect;
 const riderSelect={id:true,phone:true,active:true,role:true,createdAt:true,riderIdentity:{select:{firstName:true,lastName:true,employeeCode:true,activatedAt:true}},riderOperation:{select:{zone:true,available:true,currentMissionId:true,locationObservedAt:true,locationReceivedAt:true}},partnerProfiles:{where:{role:'RIDER'},take:1}} satisfies Prisma.UserSelect;
 type RiderRow=Prisma.UserGetPayload<{select:typeof riderSelect}>;
 function riderView(u:RiderRow){const p=u.partnerProfiles[0],i=u.riderIdentity;return {userId:u.id,role:'RIDER',firstName:i?.firstName??p?.firstName??null,lastName:i?.lastName??p?.lastName??null,employeeCode:i?.employeeCode??null,activatedAt:i?.activatedAt??null,commune:p?.commune??null,address:p?.address??null,latitude:p?.latitude??null,longitude:p?.longitude??null,vehicleType:p?.vehicleType??null,vehiclePlate:p?.vehiclePlate??null,revision:p?.revision??null,createdAt:p?.createdAt??u.createdAt,updatedAt:p?.updatedAt??null,user:{id:u.id,phone:u.phone,role:u.role,active:u.active},professionalProfileCompleted:!!p&&riderProfileComplete(p)&&!!i&&p.firstName===i.firstName&&p.lastName===i.lastName,operation:operationView(u.riderOperation,new Date())};}
@@ -82,17 +83,23 @@ export class PartnersService {
   await this.ensure(tx,id,'FARMER');const p=await this.profile(tx,id,'FARMER');
   if(!farmerProfileComplete(p))throw new ConflictException('Lieu de collecte incomplet');return pickupSnapshot(p);
  }
+ async kycRequirements(id:string,role:PartnerRole){await this.ensure(this.db,id,role);const p=await this.db.partnerProfile.findUnique({where:{userId_role:{userId:id,role}}});return requirements(role,p?.vehicleType);}
+ async ownKyc(id:string,role:PartnerRole,requestId:string){await this.ensure(this.db,id,role);const row=await this.db.kycRequest.findFirst({where:{id:requestId,userId:id,role},select:publicRequest});if(!row)throw new NotFoundException();return row;}
  async history(id:string,role:PartnerRole){await this.ensure(this.db,id,role);return this.db.kycRequest.findMany({where:{userId:id,role},select:publicRequest,orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});}
  submit(id:string,role:PartnerRole,dto:KycSubmitDto){return this.locked(async tx=>{
   await this.ensure(tx,id,role);const p=await this.profile(tx,id,role);
   if(role==='FARMER'&&!farmerProfileComplete(p))throw new ConflictException('Compléter le profil producteur et le lieu de collecte');
   if(role==='RIDER'){const i=await tx.riderIdentity.findUnique({where:{userId:id}});if(!i?.activatedAt||!riderProfileComplete(p)||p.firstName!==i.firstName||p.lastName!==i.lastName)throw new ConflictException('Compléter le profil Rider');}
-  const evidence=await tx.media.findFirst({where:{id:dto.evidenceReference,ownerId:id,purpose:'KYC',status:'READY'}});
-  if(!evidence)throw new BadRequestException('Pièce KYC privée introuvable');
+  let rule;try{rule=validateDocuments(role,p.vehicleType,dto.documents);}catch(e){throw new BadRequestException(e instanceof Error?e.message:'Pièces invalides');}
+  const media=await tx.media.findMany({where:{id:{in:dto.documents.map(d=>d.mediaId)},ownerId:id,purpose:'KYC',status:'READY'}});
+  if(media.length!==dto.documents.length||dto.documents.some(d=>!validDocumentMime(d.kind,media.find(m=>m.id===d.mediaId)?.mime??'')))throw new BadRequestException('Pièce KYC privée introuvable ou format incompatible');
   const existing=await tx.kycRequest.findFirst({where:{userId:id,role,revision:p.revision,status:{in:['APPROVED','PENDING']}}});
   if(existing)throw new ConflictException('Dossier déjà soumis ou validé');
-  const {createdAt,updatedAt,...snapshot}=p;
-  return tx.kycRequest.create({data:{userId:id,role,revision:p.revision,evidenceReference:dto.evidenceReference,profileSnapshot:snapshot},select:publicRequest});
+  const previous=await tx.kycRequest.findFirst({where:{userId:id,role},include:{documents:true},orderBy:[{createdAt:'desc'},{id:'desc'}]});
+  if(previous&&previous.revision===p.revision&&['CHANGES_REQUESTED','REJECTED'].includes(previous.status)&&!validReplacement(previous.documents,dto.documents))throw new BadRequestException('Remplacer les pièces rejetées');
+  const {createdAt,updatedAt,payoutPhone,payoutOperator,...snapshot}=p;
+  const request=await tx.kycRequest.create({data:{userId:id,role,revision:p.revision,evidenceReference:dto.documents[0].mediaId,policyVersion:KYC_POLICY_VERSION,previousRequestId:previous?.id??null,profileSnapshot:snapshot,documents:{create:dto.documents.map(d=>({kind:d.kind,mediaId:d.mediaId,required:rule.required.includes(d.kind)}))}},select:publicRequest});
+  await tx.accessAudit.create({data:{actorId:id,targetId:id,action:'KYC_SUBMITTED',details:{requestId:request.id,revision:p.revision,policyVersion:KYC_POLICY_VERSION}}});return request;
  });}
  async list(role:PartnerRole,q:PartnerQueryDto){
   if(role==='FARMER'){
@@ -108,21 +115,33 @@ export class PartnersService {
  async adminGet(id:string,role:PartnerRole){return this.view(this.db,id,role);}
  async kycList(q:KycQueryDto){
   const where:Prisma.KycRequestWhereInput={role:q.role,status:q.status,...(q.search?{OR:[{evidenceReference:{contains:q.search,mode:'insensitive'}},{profile:{user:{phone:{contains:q.search}}}}]}:{})};
-  const [items,total]=await this.db.$transaction([this.db.kycRequest.findMany({where,orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.kycRequest.count({where})]);return {items,total,page:q.page,limit:q.limit};
+  const [items,total]=await this.db.$transaction([this.db.kycRequest.findMany({where,include:{documents:{select:{id:true,kind:true,status:true,required:true}}},orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.kycRequest.count({where})]);return {items,total,page:q.page,limit:q.limit};
  }
- async kycGet(id:string){const row=await this.db.kycRequest.findUnique({where:{id}});if(!row)throw new NotFoundException();return row;}
+ async kycGet(id:string){const row=await this.db.kycRequest.findUnique({where:{id},include:{documents:{include:{media:{select:{mime:true,size:true}}},orderBy:{kind:'asc'}}}});if(!row)throw new NotFoundException();return row;}
+ reviewDocument(actorId:string,id:string,documentId:string,dto:KycDocumentReviewDto){return this.locked(async tx=>{
+  const actor=await tx.user.findUnique({where:{id:actorId},include:{permissions:true}});if(!actor||!can(actor,'kyc.review'))throw new ForbiddenException();
+  const row=await tx.kycRequest.findUnique({where:{id}});if(!row||!isPartner(row.role)||row.userId===actorId)throw new NotFoundException();
+  await this.ensure(tx,row.userId,row.role);const p=await this.profile(tx,row.userId,row.role);
+  if(row.status!=='PENDING'||row.revision!==p.revision||row.policyVersion!==KYC_POLICY_VERSION)throw new ConflictException('Dossier non révisable');
+  const doc=await tx.kycDocument.findFirst({where:{id:documentId,requestId:id,media:{ownerId:row.userId,purpose:'KYC',status:'READY'}}});if(!doc)throw new NotFoundException();
+  const updated=await tx.kycDocument.update({where:{id:doc.id},data:{status:dto.decision,reviewedBy:actorId,reviewedAt:new Date(),reason:dto.reason}});
+  await tx.accessAudit.create({data:{actorId,targetId:row.userId,action:'KYC_DOCUMENT_REVIEW',details:{requestId:id,documentId,kind:doc.kind,decision:dto.decision,reason:dto.reason}}});return updated;
+ });}
  review(actorId:string,id:string,dto:KycReviewDto){return this.locked(async tx=>{
   const actor=await tx.user.findUnique({where:{id:actorId},include:{permissions:true}});
   if(!actor||!can(actor,'kyc.review'))throw new ForbiddenException();
   const row=await tx.kycRequest.findUnique({where:{id}});if(!row)throw new NotFoundException();
   if(actorId===row.userId||!isPartner(row.role))throw new ForbiddenException();
   await this.ensure(tx,row.userId,row.role);const profile=await this.profile(tx,row.userId,row.role);
-  if(row.status!=='PENDING'||row.revision!==profile.revision)throw new ConflictException('Dossier non révisable');
+  if(row.status!=='PENDING'||row.revision!==profile.revision||row.policyVersion!==KYC_POLICY_VERSION)throw new ConflictException('Dossier non révisable');
   if(row.role==='FARMER'&&!farmerProfileComplete(profile))throw new ConflictException('Profil producteur incomplet');
   if(row.role==='RIDER'){const i=await tx.riderIdentity.findUnique({where:{userId:row.userId}});if(!i?.activatedAt||!riderProfileComplete(profile)||profile.firstName!==i.firstName||profile.lastName!==i.lastName)throw new ConflictException('Profil Rider incomplet');}
-  if(dto.payoutVerified&&(!profile.payoutPhone||!profile.payoutOperator))throw new BadRequestException('Destination Mobile Money non renseignée');
-  if(!validReview(row.role,dto.decision,dto.payoutVerified))throw new BadRequestException('Décision incohérente');
-  const result=await tx.kycRequest.update({where:{id},data:{status:dto.decision,reviewedBy:actorId,reviewedAt:new Date(),reviewReason:dto.reason,payoutVerified:dto.payoutVerified}});
-  await tx.accessAudit.create({data:{actorId,targetId:row.userId,action:'KYC_REVIEW',details:{requestId:id,role:row.role,revision:row.revision,decision:dto.decision,payoutVerified:dto.payoutVerified}}});return result;
+  if(dto.decision==='APPROVED'){
+   const docs=await tx.kycDocument.findMany({where:{requestId:id,media:{ownerId:row.userId,purpose:'KYC',status:'READY'}}});
+   const count=await tx.kycDocument.count({where:{requestId:id}});
+   if(docs.length!==count||!documentsApproved(requirements(row.role,profile.vehicleType).required,docs))throw new ConflictException('Toutes les pièces doivent être approuvées');
+  }
+  const result=await tx.kycRequest.update({where:{id},data:{status:dto.decision,reviewedBy:actorId,reviewedAt:new Date(),reviewReason:dto.reason,payoutVerified:false},select:publicRequest});
+  await tx.accessAudit.create({data:{actorId,targetId:row.userId,action:'KYC_REVIEW',details:{requestId:id,role:row.role,revision:row.revision,decision:dto.decision,reason:dto.reason}}});return result;
  });}
 }

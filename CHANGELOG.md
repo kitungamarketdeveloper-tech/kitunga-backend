@@ -1,3 +1,10 @@
+# 0.3.0-alpha.17 — KYC multipièces
+
+- Dossiers Farmer/Rider versionnés, liste de justificatifs selon profil, revue individuelle et décision motivée.
+- Demande de complément, nouvelle soumission et historique ; contrôle de propriété des médias et téléchargement privé par document.
+- Révalidation des dossiers historiques à pièce unique ; séparation de l'attestation Mobile Money.
+- Tests unitaires et service simulé. CI et migrations réelles à confirmer. KYC documentaire B2B restant.
+
 # 0.3.0-alpha.16 — Médias et Contabo S3
 
 - Liaisons de photos de profil, images de catégories et carousels, affichage signé des images publiques publiées.

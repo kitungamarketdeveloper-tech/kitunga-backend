@@ -33,11 +33,14 @@ export class MediaService {
  async list(ownerId:string){return this.db.media.findMany({where:{ownerId,status:'READY'},select:view,orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});}
  private async owned(ownerId:string,id:string){const m=await this.db.media.findFirst({where:{id,ownerId,status:'READY'}});if(!m)throw new NotFoundException();return m;}
  async download(ownerId:string,id:string){const m=await this.owned(ownerId,id);return {url:await this.storage.url(m.bucket,m.key),expiresIn:60};}
- async kycDownload(actorId:string,requestId:string){
+ async kycDownload(actorId:string,requestId:string,documentId?:string){
   const actor=await this.db.user.findUnique({where:{id:actorId},include:{permissions:true}});if(!actor||!can(actor,'kyc.read'))throw new ForbiddenException();
   const request=await this.db.kycRequest.findUnique({where:{id:requestId}});if(!request)throw new NotFoundException();
-  const m=await this.db.media.findFirst({where:{id:request.evidenceReference,ownerId:request.userId,purpose:'KYC',status:'READY'}});if(!m)throw new NotFoundException();
-  await this.db.accessAudit.create({data:{actorId,targetId:request.userId,action:'KYC_MEDIA_ACCESS',details:{requestId,mediaId:m.id}}});
+  if(!documentId&&request.policyVersion>=2)throw new NotFoundException('Préciser le justificatif');
+  const doc=documentId?await this.db.kycDocument.findFirst({where:{id:documentId,requestId}}):null;
+  if(documentId&&!doc)throw new NotFoundException();
+  const m=await this.db.media.findFirst({where:{id:doc?.mediaId??request.evidenceReference,ownerId:request.userId,purpose:'KYC',status:'READY'}});if(!m)throw new NotFoundException();
+  await this.db.accessAudit.create({data:{actorId,targetId:request.userId,action:'KYC_MEDIA_ACCESS',details:{requestId,documentId:doc?.id??null,mediaId:m.id}}});
   return {url:await this.storage.url(m.bucket,m.key),expiresIn:60};
  }
  async remove(ownerId:string,id:string){

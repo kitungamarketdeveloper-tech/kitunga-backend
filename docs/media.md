@@ -13,3 +13,5 @@ Toutes les mutations de publication et de profil recontrôlent compte/session ; 
 
 ## Nettoyage
 Le worker vérifie toutes les 5 min jusqu'à 20 enregistrements PENDING depuis une heure ou DELETING depuis une minute ; recontrôle statut et absence de références sous verrous, supprime l'objet et marque DELETED seulement après succès. Les opérations sont répétables ; les erreurs laissent DELETING pour prochaine tentative. Aucun scan ni suppression arbitraire des objets non répertoriés, aucun nettoyage automatique des fichiers READY non liés ni des dossiers KYC historiques. Les métadonnées DELETED restent conservées. Les buckets avec versioning ou Object Lock peuvent conserver d'anciennes versions ; politique de rétention et réconciliation intégrale à valider. Le worker ne crée pas de buckets ni de politiques ; vérification S3 réelle, sauvegardes et tests PostgreSQL nécessaires.
+
+Alpha.17 : les justificatifs sont liés à un dossier via kyc_documents. Téléchargement administratif par /admin/kyc/:id/documents/:documentId/download ; ancien accès evidence/download réservé aux dossiers v1. Le worker protège toutes les pièces référencées. Voir [KYC](partners-kyc.md).

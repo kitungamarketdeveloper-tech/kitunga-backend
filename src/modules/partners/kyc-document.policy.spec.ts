@@ -1,0 +1,14 @@
+import { requirements,validateDocuments,validDocumentMime,documentsApproved,validReplacement } from './kyc-document.policy';
+import { KycSubmitDto,KycReviewDto } from './partners.dto';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+describe('Multi-document KYC',()=>{
+ const farmer=[{kind:'IDENTITY' as const,mediaId:'a'},{kind:'FARM_ATTESTATION' as const,mediaId:'b'},{kind:'FARM_PHOTO' as const,mediaId:'c'}];
+ it('requires distinct Farmer identity, attestation and photo',()=>{expect(validateDocuments('FARMER',null,farmer).required).toHaveLength(3);expect(()=>validateDocuments('FARMER',null,farmer.slice(0,2))).toThrow();});
+ it('requires vehicle documents for motorized Riders',()=>{expect(requirements('RIDER','MOTORCYCLE').required).toContain('VEHICLE_DOCUMENT');expect(requirements('RIDER','CAR').required).toContain('VEHICLE_DOCUMENT');expect(requirements('RIDER','BICYCLE').required).not.toContain('VEHICLE_DOCUMENT');});
+ it('rejects repeated media and repeated document types',()=>{expect(()=>validateDocuments('FARMER',null,[...farmer,{kind:'OTHER',mediaId:'a'}])).toThrow();expect(()=>validateDocuments('FARMER',null,[...farmer,{kind:'IDENTITY',mediaId:'d'}])).toThrow();});
+ it('rejects other role document types and PDF photographs',()=>{expect(()=>validateDocuments('FARMER',null,[...farmer,{kind:'RIDER_PHOTO',mediaId:'d'}])).toThrow();expect(validDocumentMime('FARM_PHOTO','application/pdf')).toBe(false);expect(validDocumentMime('IDENTITY','application/pdf')).toBe(true);});
+ it('requires all submitted documents approved and every required kind present',()=>{const docs=farmer.map(d=>({...d,required:true,status:'APPROVED'}));const required=requirements('FARMER').required;expect(documentsApproved(required,docs)).toBe(true);expect(documentsApproved(required,docs.slice(0,2))).toBe(false);expect(documentsApproved(required,[...docs,{kind:'OTHER',required:false,status:'PENDING'}])).toBe(false);expect(documentsApproved(required,docs.map(d=>({...d,status:'REJECTED'})))).toBe(false);});
+ it('requires replacement of rejected files on resubmission',()=>{expect(validReplacement([{...farmer[0],status:'REJECTED'}],farmer)).toBe(false);expect(validReplacement([{...farmer[0],status:'REJECTED'}],[{...farmer[0],mediaId:'new'},...farmer.slice(1)])).toBe(true);});
+ it('validates nested submission and forbids payout attestation in dossier decision',async()=>{expect((await validate(plainToInstance(KycSubmitDto,{documents:[{kind:'IDENTITY',mediaId:'invalid'}]}))).length).toBeGreaterThan(0);expect(await validate(plainToInstance(KycReviewDto,{decision:'CHANGES_REQUESTED',reason:'Pièce illisible'}))).toHaveLength(0);expect((await validate(plainToInstance(KycReviewDto,{decision:'APPROVED',reason:'Vérification',payoutVerified:true}),{whitelist:true,forbidNonWhitelisted:true})).length).toBeGreaterThan(0);});
+});

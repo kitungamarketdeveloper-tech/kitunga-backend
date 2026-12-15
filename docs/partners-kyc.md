@@ -1,19 +1,20 @@
-# Producteurs, livreurs et KYC
+# Producteurs, livreurs et KYC — alpha.17
 
-Les rôles FARMER/RIDER sont attribués par l'administration (pas d'auto-élévation). Chaque utilisateur peut disposer d'un profil par rôle, mais seul son rôle courant permet l'accès. Les champs producteur couvrent une exploitation et un numéro de reversement +243 (M-Pesa, Orange Money, Airtel Money). Les champs livreur couvrent un véhicule et son immatriculation facultative. La liste des documents exigés reste à valider.
+Les comptes FARMER sont inscrits via SMS, les comptes RIDER provisionnés par Kitunga. Le KYC documentaire est distinct de la vérification de destination de retrait. Le client professionnel B2B conserve son circuit de déclaration et validation (alpha.13) ; les pièces documentaires B2B restent à intégrer.
 
-## Routes sous /api/v1
-- GET/PUT farmers/me et riders/me : profil.
-- GET/POST farmers/me/kyc et riders/me/kyc : historique (100 dernières demandes) et soumission.
-- GET admin/farmers, admin/riders et /:id : répertoire et détail.
-- GET admin/kyc et admin/kyc/:id : dossiers et détails ; PATCH admin/kyc/:id/review : décision.
+## Règles versionnées (v2)
+- FARMER : IDENTITY, FARM_ATTESTATION, FARM_PHOTO.
+- RIDER : IDENTITY, RIDER_PHOTO ; VEHICLE_DOCUMENT obligatoire pour MOTORCYCLE/CAR, facultatif pour BICYCLE/OTHER.
+- OTHER facultatif (une pièce). Types et exigences provisoires, non présentés comme obligations légales ; référentiel défini en code, pas modifiable dynamiquement par l'admin.
+- Un seul média par type et chaque média distinct dans le dossier. Médias KYC READY, propriété du demandeur. JPEG/PNG/WebP pour les photos ; PDF également accepté pour les justificatifs non photographiques. Pas de reconnaissance faciale, OCR ni vérification automatisée d'identité.
+- Profil professionnel complet requis. Les preuves sont liées à la révision du profil, à la version de politique et à un instantané sans coordonnées de reversement.
 
-Permissions : farmers.read, riders.read, kyc.read, kyc.review. Les dossiers contiennent des données personnelles : ne jamais les publier sur GitHub. La référence de preuve est opaque, déclarative et non vérifiée par le serveur ; elle sert provisoirement à une vérification hors système. Aucun téléchargement de pièces, contrôle d'identité automatisé ou vérification opérateur n'est implémenté. Le responsable KYC doit vérifier les preuves et le titulaire du numéro avant toute attestation. Ne pas utiliser ce seul module pour autoriser un transfert réel.
+## API /api/v1
+GET /farmers/me/kyc/requirements et /riders/me/kyc/requirements : exigences courantes. POST /farmers/me/kyc ou /riders/me/kyc : {documents:[{kind,mediaId}]} remplace evidenceReference unique ; champ legacy conservé en DB uniquement. GET /.../kyc : historique (100 dernières demandes), GET /.../kyc/:id : détail du dossier du propriétaire.
+GET /admin/kyc et GET /admin/kyc/:id (kyc.read) : liste/détail, filtres par rôle/statut. PATCH /admin/kyc/:id/documents/:documentId/review (kyc.review) : {decision:APPROVED|REJECTED,reason}. PATCH /admin/kyc/:id/review (kyc.review) : {decision:APPROVED|REJECTED|CHANGES_REQUESTED,reason}. Toutes les pièces soumises, y compris facultatives, doivent être approuvées et disponibles avant approbation finale. Un dossier PENDING courant peut être révisé ; une décision finale fige ses pièces. Les modifications de décision individuelle avant clôture sont auditées. Demande de complément/rejet autorise une nouvelle soumission complète, liée à la précédente ; les pièces rejetées de la dernière demande de même révision doivent être remplacées. Les états historiques restent inchangés. Aucun auto-octroi de conformité.
+GET /admin/kyc/:id/documents/:documentId/download (kyc.read) : URL S3 signée 60 s, journalisée, dossier et propriété contrôlés. Ancienne route evidence/download limitée aux dossiers historiques v1. Le propriétaire peut télécharger ses médias via /media/:id/download. Aucun lien public KYC.
 
-Une demande est liée à une révision et à un instantané du profil. Toute modification réelle ou changement de rôle incrémente la révision et rend les anciennes validations inapplicables. Une demande en cours devient SUPERSEDED. L'approbation ou le rejet exige un motif et est journalisé. Le booléen payoutVerified représente une attestation manuelle, pas une preuve opérateur. Le moteur financier devra vérifier le rôle, le compte actif, la révision, l'approbation, le numéro et les exigences du prestataire au moment du reversement.
+## Migration et contrôles
+Les dossiers v1 sont conservés ; les demandes PENDING historiques deviennent SUPERSEDED et la révision des profils avec approbation ou demande courante est incrémentée. Une nouvelle validation est nécessaire ; aucun dossier à pièce unique n'est assimilé à un dossier complet. Les Riders sans mission sont rendus indisponibles et les autorisations financières Farmer non consommées concernées invalidées. Les comptes ne sont pas suspendus automatiquement. Les anciennes décisions restent consultables. Les modifications de profil/changement de rôle rendent les approbations anciennes non applicables. Les nouveaux dossiers ne peuvent plus attester payoutVerified : ce champ legacy reste false pour les nouvelles décisions. Destination vérifiée à l'étape 17. Aucun retrait ni paiement réel.
 
-Les mutations utilisent provisoirement le verrou transactionnel global des habilitations, choix simple pour garantir la cohérence avec les changements de rôle. À mesurer lors des tests de charge. L'upload sécurisé des pièces relève de la phase Media/S3 suivante.
-
-Alpha.14 : inscription autonome Farmer ; Rider provisionné par Admin. Voir [profil Farmer](farmer-profile.md). Le numéro de reversement n'est plus modifiable via PUT farmers/me ; les valeurs existantes sont conservées, le futur workflow est à l'étape 17. Un profil Farmer complet est exigé pour une nouvelle soumission KYC ou une décision. Les validations de pièces privées et le téléchargement existent déjà via le module Media, mais le KYC multipièces reste à développer. Aucun paiement réel.
-
-Alpha.15 : identité Rider sous contrôle Kitunga, zone et disponibilité indépendantes du KYC. Voir [opérations Rider](rider-operations.md). Les profils Rider incomplets ou incohérents ne peuvent être soumis ni validés.
+Tests de politique et service simulé ; migration PostgreSQL effective, tests de concurrence, analyse antivirus, politique de rétention, obligations documentaires, exigences B2B et contrôle KYC lors de la publication du catalogue/checkout à finaliser avant production.

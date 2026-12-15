@@ -19,5 +19,6 @@ export class MediaController {
 @ApiTags('Pièces KYC') @ApiBearerAuth() @UseGuards(AuthGuard,PermissionsGuard) @RequirePermission('kyc.read') @Controller('admin/kyc')
 export class AdminKycMediaController {
  constructor(private readonly svc:MediaService){}
+ @Get(':id/documents/:documentId/download') @Header('Cache-Control','no-store') document(@Req() r:AuthRequest,@Param('id',ParseUUIDPipe) id:string,@Param('documentId',ParseUUIDPipe) documentId:string){return this.svc.kycDownload(r.identity.userId,id,documentId);}
  @Get(':id/evidence/download') @Header('Cache-Control','no-store') download(@Req() r:AuthRequest,@Param('id',ParseUUIDPipe) id:string){return this.svc.kycDownload(r.identity.userId,id);}
 }

@@ -193,6 +193,9 @@ model KycRequest {
   revision Int
   status String @default("PENDING")
   evidenceReference String
+  documents KycDocument[]
+  policyVersion Int @default(1)
+  previousRequestId String?
   profileSnapshot Json
   reviewedBy String?
   reviewedAt DateTime?
@@ -210,6 +213,7 @@ model Media {
  owner User @relation(fields:[ownerId],references:[id],onDelete:Restrict)
  productImages ProductImage[]
  bindings MediaBinding[]
+ kycDocuments KycDocument[]
  purpose String
  bucket String
  key String @unique
@@ -545,4 +549,23 @@ model MediaBinding {
  @@index([mediaId])
  @@index([kind,active,position])
  @@map("media_bindings")
+}
+
+model KycDocument {
+ id String @id @default(uuid())
+ requestId String
+ request KycRequest @relation(fields:[requestId],references:[id],onDelete:Restrict)
+ mediaId String
+ media Media @relation(fields:[mediaId],references:[id],onDelete:Restrict)
+ kind String
+ required Boolean
+ status String @default("PENDING")
+ reviewedBy String?
+ reviewedAt DateTime?
+ reason String?
+ createdAt DateTime @default(now())
+ @@unique([requestId,kind])
+ @@unique([requestId,mediaId])
+ @@index([mediaId])
+ @@map("kyc_documents")
 }

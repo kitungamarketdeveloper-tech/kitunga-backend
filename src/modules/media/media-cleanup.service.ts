@@ -15,7 +15,7 @@ export class MediaCleanupService{
     await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${'media:'+c.ownerId},0))`;
     const m=await tx.media.findFirst({where:{id:c.id,OR:[{status:'PENDING',updatedAt:{lte:cutoff}},{status:'DELETING',updatedAt:{lte:new Date(Date.now()-60000)}}]}});
     if(!m)return null;
-    if(await tx.mediaBinding.count({where:{mediaId:m.id}})||await tx.productImage.count({where:{mediaId:m.id}})||await tx.kycRequest.count({where:{evidenceReference:m.id}}))return null;
+    if(await tx.mediaBinding.count({where:{mediaId:m.id}})||await tx.productImage.count({where:{mediaId:m.id}})||await tx.kycRequest.count({where:{evidenceReference:m.id}})||await tx.kycDocument.count({where:{mediaId:m.id}}))return null;
     await tx.media.update({where:{id:m.id},data:{status:'DELETING',updatedAt:new Date()}});return m;
    });
    if(!row)continue;

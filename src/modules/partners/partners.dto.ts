@@ -1,7 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsUUID, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { ArrayMinSize,ArrayMaxSize,IsArray,ValidateNested, IsUUID, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 import { KYC_STATUSES, PARTNER_ROLES, VEHICLE_TYPES } from './partner.policy';
+import { DOCUMENT_KINDS,type DocumentKind } from './kyc-document.policy';
 const trim=({value}:{value:unknown})=>typeof value==='string'?value.trim():value;
 class BaseProfileDto {
  @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) firstName!:string;
@@ -28,13 +29,20 @@ export class RiderProfileDto extends BaseProfileDto {
  @ApiProperty({enum:[...VEHICLE_TYPES]}) @IsIn([...VEHICLE_TYPES]) vehicleType!:typeof VEHICLE_TYPES[number];
  @ApiPropertyOptional({nullable:true}) @IsOptional() @Transform(trim) @IsString() @MinLength(1) @MaxLength(30) vehiclePlate?:string|null;
 }
-export class KycSubmitDto {
- @ApiProperty({description:'Identifiant du média KYC privé appartenant au demandeur'}) @IsUUID() evidenceReference!:string;
+export class KycDocumentDto {
+ @ApiProperty({enum:[...DOCUMENT_KINDS]}) @IsIn([...DOCUMENT_KINDS]) kind!:DocumentKind;
+ @ApiProperty() @IsUUID() mediaId!:string;
 }
-export class KycReviewDto {
+export class KycSubmitDto {
+ @ApiProperty({type:[KycDocumentDto]}) @IsArray() @ArrayMinSize(2) @ArrayMaxSize(6) @ValidateNested({each:true}) @Type(()=>KycDocumentDto) documents!:KycDocumentDto[];
+}
+export class KycDocumentReviewDto {
  @ApiProperty({enum:['APPROVED','REJECTED']}) @IsIn(['APPROVED','REJECTED']) decision!:'APPROVED'|'REJECTED';
  @ApiProperty() @Transform(trim) @IsString() @MinLength(5) @MaxLength(500) reason!:string;
- @ApiProperty({description:'Attestation manuelle de vérification du numéro et de son titulaire'}) @IsBoolean() payoutVerified!:boolean;
+}
+export class KycReviewDto {
+ @ApiProperty({enum:['APPROVED','REJECTED','CHANGES_REQUESTED']}) @IsIn(['APPROVED','REJECTED','CHANGES_REQUESTED']) decision!:'APPROVED'|'REJECTED'|'CHANGES_REQUESTED';
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(5) @MaxLength(500) reason!:string;
 }
 export class PartnerQueryDto {
  @ApiPropertyOptional({default:1}) @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(100000) page=1;

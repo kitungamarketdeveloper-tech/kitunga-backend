@@ -7,7 +7,7 @@ import { businessDocumentsApproved } from '../customers/business-documents.polic
 import { eligibleB2B,reviewDecision } from '../customers/business.policy';
 import type { PriceDto,PriceQuery,QuoteDto,ApprovalDto } from './pricing.dto';
 type Tx=Prisma.TransactionClient;
-const visible:Prisma.ProductWhereInput={active:true,blocked:false,farmer:{active:true,role:'FARMER'},category:{active:true,OR:[{parentId:null},{parent:{active:true}}]}};
+import { publicProductWhere as visible } from '../catalog/publication.policy';
 @Injectable()
 export class PricingService {
  constructor(private readonly db:PrismaService){}

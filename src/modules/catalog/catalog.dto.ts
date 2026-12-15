@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { UNITS } from './category.policy';
+import { MAX_PRODUCT_IMAGES } from './publication.policy';
 export { UNITS } from './category.policy';
 const trim=({value}:{value:unknown})=>typeof value==='string'?value.trim():value;
 export class CategoryDto {
@@ -24,7 +25,7 @@ export class ProductDto {
  @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(4000) description!:string;
  @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(200) origin!:string;
  @ApiProperty({enum:[...UNITS]}) @IsIn([...UNITS]) unit!:string;
- @ApiProperty({type:[String]}) @IsArray() @ArrayUnique() @ArrayMaxSize(8) @IsUUID(undefined,{each:true}) imageIds!:string[];
+ @ApiProperty({type:[String]}) @IsArray() @ArrayUnique() @ArrayMaxSize(MAX_PRODUCT_IMAGES) @IsUUID(undefined,{each:true}) imageIds!:string[];
 }
 export class CatalogQuery {
  @ApiPropertyOptional() @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(10000) page=1;

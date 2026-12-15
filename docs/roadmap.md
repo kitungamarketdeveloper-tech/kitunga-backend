@@ -19,8 +19,9 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 15 | Media, Contabo S3, liaisons et nettoyage | Implémenté alpha.16, Backend CI #12 réussie |
 | 16 | KYC multipièces Farmer/Rider et compléments | Farmer/Rider alpha.17, CI #13 réussie ; complément B2B alpha.18, CI #14 réussie |
 | 17 | Destinations de reversement Mobile Money, logos et WebP | Implémenté alpha.18, CI #14 réussie |
-| 18 | Catégories, sous-catégories et unités autorisées | Implémenté alpha.19, CI à vérifier |
-| 19–23 | Catalogue, stock, pricing, recherche/accueil, favoris | À enrichir (Inventory déjà rédigé) |
+| 18 | Catégories, sous-catégories et unités autorisées | Implémenté alpha.19, CI #15 réussie |
+| 19 | Catalogue, galerie et publication KYC | Implémenté alpha.20, CI à vérifier |
+| 20–23 | Stock, pricing, recherche/accueil, favoris | À enrichir (Inventory déjà rédigé) |
 | 24–25 | Panier, checkout et commandes | À faire |
 | 26–32 | Géolocalisation/collecte, zones, préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
 | 33–40 | Ledger, wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
@@ -28,4 +29,4 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 19 catalogue et publication des produits. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 20 stocks et réservations. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

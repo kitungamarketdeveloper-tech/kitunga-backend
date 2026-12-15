@@ -1,3 +1,10 @@
+# 0.3.0-alpha.20 — Publication des produits
+
+- Galerie de cinq images distinctes, brouillons, pause, publication explicite et modération motivée.
+- Contrôle de conformité KYC courant lors de publication, visibilité commune catalogue/images/prix/réservations.
+- Marqueur de conformité synchronisé transactionnellement par triggers PostgreSQL ; anciennes publications désactivées sans suppression de données.
+- Tests unitaires et service simulé, CI et migrations réelles à vérifier.
+
 # 0.3.0-alpha.19 — Catégories et unités de vente
 
 - Catégories hiérarchiques (deux niveaux), ordre, description, image référencée et unités autorisées modifiables.

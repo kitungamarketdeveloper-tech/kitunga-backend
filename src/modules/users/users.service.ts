@@ -1,5 +1,7 @@
 import { Injectable, ForbiddenException, NotFoundException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import * as argon2 from 'argon2';
+import { newSecret } from '../auth/auth.crypto';
 import { PrismaService } from '../../database/prisma.service';
 import { can, type Permission, type Role } from '../roles/permissions';
 import type { ListUsersDto } from './users.dto';
@@ -32,7 +34,7 @@ export class UsersService {
   private async revoke(tx:Prisma.TransactionClient,id:string){await tx.session.updateMany({where:{userId:id,revokedAt:null},data:{revokedAt:new Date()}});}
   status(actor:string,id:string,active:boolean,reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
     if(target.role==='ADMIN'&&!principal.superAdmin)throw new ForbiddenException();
-    await tx.user.update({where:{id},data:{active}});if(!active){await tx.pinRecovery.deleteMany({where:{userId:id}});await tx.farmerChallenge.deleteMany({where:{phone:target.phone}});await tx.riderChallenge.deleteMany({where:{phone:target.phone}});await tx.adminChallenge.deleteMany({where:{userId:id}});await this.revoke(tx,id);}
+    await tx.user.update({where:{id},data:{active}});if(!active){await tx.pinRecovery.deleteMany({where:{userId:id}});await tx.farmerChallenge.deleteMany({where:{phone:target.phone}});await tx.riderChallenge.deleteMany({where:{phone:target.phone}});await tx.adminChallenge.deleteMany({where:{userId:id}});await tx.phoneChange.deleteMany({where:{userId:id}});await this.revoke(tx,id);}
     return {action:'USER_STATUS',details:{before:target.active,after:active}};
   });}
   role(actor:string,id:string,role:Role,reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
@@ -46,7 +48,9 @@ export class UsersService {
     await tx.pinRecovery.deleteMany({where:{userId:id}});
     await tx.farmerChallenge.deleteMany({where:{phone:target.phone}});
     await tx.farmerLoginAttempt.deleteMany({where:{phone:target.phone}});
-    await tx.user.update({where:{id},data:{role,passwordHash:null}});await this.revoke(tx,id);
+    await tx.phoneChange.deleteMany({where:{userId:id}});
+    // A former Market PIN must not become usable again after a role round trip.
+    await tx.user.update({where:{id},data:{role,passwordHash:null,pinHash:await argon2.hash(newSecret(),{type:argon2.argon2id})}});await this.revoke(tx,id);
     return {action:'USER_ROLE',details:{before:target.role,after:role}};
   });}
   permissions(actor:string,id:string,permissions:Permission[],reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{

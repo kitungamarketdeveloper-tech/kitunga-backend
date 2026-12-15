@@ -119,6 +119,7 @@ export class FarmerAuthService {
    await this.ticket(tx,phone,'RECOVERY',ticket,user.id);
    await tx.user.update({where:{id:user.id},data:{passwordHash}});
    await tx.farmerChallenge.deleteMany({where:{phone,purpose:'RECOVERY'}});
+   await tx.phoneChange.deleteMany({where:{userId:user.id}});
    await tx.farmerLoginAttempt.deleteMany({where:{phone}});
    await tx.session.updateMany({where:{userId:user.id,revokedAt:null},data:{revokedAt:new Date()}});
    await tx.accessAudit.create({data:{actorId:user.id,targetId:user.id,action:'FARMER_PASSWORD_RESET',details:{method:'SMS'}}});

@@ -23,6 +23,7 @@ model User {
   riderChallenges RiderChallenge[]
   adminIdentity AdminIdentity?
   adminChallenges AdminChallenge[]
+  phoneChange PhoneChange?
   role String @default("CUSTOMER")
   active Boolean @default(true)
   createdAt DateTime @default(now())
@@ -404,4 +405,20 @@ model AdminLoginAttempt {
  attempts Int @default(0)
  lockedUntil DateTime?
  @@map("admin_login_attempts")
+}
+
+model PhoneChange {
+ userId String @id
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
+ id String @unique @default(uuid())
+ sessionId String
+ oldPhone String
+ newPhone String
+ oldOtpHash String
+ newOtpHash String
+ expiresAt DateTime
+ attempts Int @default(0)
+ lockedUntil DateTime?
+ @@index([expiresAt])
+ @@map("phone_changes")
 }

@@ -1,3 +1,10 @@
+# 0.3.0-alpha.9 — Sécurité du compte
+
+- Changement de téléphone Market/Farmer avec secret actuel et double OTP, lié à la session et au numéro cible.
+- Modification des secrets de connexion des quatre rôles, TOTP frais obligatoire pour Admin.
+- Révocation des sessions, invalidation des challenges, prévention des doublons et audit des mutations.
+- Migration additive, tests de politique, documentation. CI et intégration réelle à confirmer.
+
 # 0.3.0-alpha.8 — Authentification Admin
 
 - Provisionnement du premier super-admin par CLI, comptes secondaires par super-admin, activation email et enrôlement TOTP.

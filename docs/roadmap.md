@@ -8,8 +8,9 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 04 | Auth Market : inscription, PIN et récupération | Amendement alpha.5 rédigé |
 | 05 | Auth Farmer : téléphone/mot de passe, inscription SMS, récupération | Implémenté alpha.6, Backend CI #2 réussie |
 | 06 | Auth Rider : provisionnement administratif, activation et récupération SMS | Implémenté alpha.7, Backend CI #3 réussie |
-| 07 | Auth Admin/MFA/Email | Implémenté alpha.8, CI à vérifier |
-| 08–10 | Récupération et changement de téléphone, PIN financier, Users/RBAC/sessions | À enrichir |
+| 07 | Auth Admin/MFA/Email | Implémenté alpha.8, Backend CI #4 réussie |
+| 08 | Récupération, changement de téléphone Market/Farmer et changement des secrets | Implémenté alpha.9, CI à vérifier |
+| 09–10 | PIN financier, Users/RBAC/sessions | À enrichir |
 | 11–17 | Customers/adresses, organisations, Farmer, Rider/disponibilité, Media, KYC multipièces, destinations Mobile Money | À enrichir |
 | 18–23 | Catégories/unités, catalogue, stock, pricing, recherche/accueil, favoris | À enrichir (Inventory déjà rédigé) |
 | 24–25 | Panier, checkout et commandes | À faire |
@@ -19,4 +20,4 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 08 récupération des accès et changement de téléphone. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 09 PIN financier et sécurité des retraits. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

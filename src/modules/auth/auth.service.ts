@@ -150,6 +150,7 @@ export class AuthService {
       if(!marketAccount(user)||!row||row.userId!==user.id||recoveryState(row,new Date(),'ticket')!=='ok'||!row.ticketHash||!equalDigest(row.ticketHash,ticketHash))return false;
       await tx.user.update({where:{id:user.id},data:{pinHash}});
       await tx.pinRecovery.delete({where:{phone}});
+      await tx.phoneChange.deleteMany({where:{userId:user.id}});
       await tx.pinAttempt.deleteMany({where:{phone}});
       await tx.session.updateMany({where:{userId:user.id,revokedAt:null},data:{revokedAt:new Date()}});
       await tx.accessAudit.create({data:{actorId:user.id,targetId:user.id,action:'MARKET_PIN_RESET',details:{method:'SMS'}}});

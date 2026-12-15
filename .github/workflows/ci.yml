@@ -8,6 +8,20 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: kitunga_ci
+          POSTGRES_PASSWORD: kitunga_ci_test_only
+          POSTGRES_DB: kitunga_inventory_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kitunga_ci -d kitunga_inventory_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -19,5 +33,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm test:e2e
+      - name: Apply migrations and test concurrent stock operations
+        env:
+          DATABASE_URL: postgresql://kitunga_ci:kitunga_ci_test_only@localhost:5432/kitunga_inventory_ci?schema=public
+          RUN_DB_INTEGRATION: '1'
+        run: |
+          pnpm db:migrate
+          pnpm test:e2e --runTestsByPath test/inventory-db.e2e-spec.ts
       - run: pnpm build
       - run: docker build -t kitunga-backend:ci .

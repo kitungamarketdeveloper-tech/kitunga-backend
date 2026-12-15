@@ -309,7 +309,9 @@ model StockMovement {
  physicalAfter Int
  reservedAfter Int
  reason String
+ adjustmentKey String?
  createdAt DateTime @default(now())
+ @@unique([productId,adjustmentKey])
  @@index([productId,createdAt])
  @@map("stock_movements")
 }
@@ -321,6 +323,7 @@ model StockReservation {
  quantity Int
  status String @default("ACTIVE")
  expiresAt DateTime
+ settledAt DateTime?
  createdAt DateTime @default(now())
  @@index([status,expiresAt])
  @@index([productId,status])

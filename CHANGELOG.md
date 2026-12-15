@@ -1,3 +1,9 @@
+# 0.3.0-alpha.21 — Stocks et réservations transactionnelles
+
+- Ajustements idempotents via requestId, liste Farmer, historique des réservations et seuils audités.
+- Réservation atomique multi-produits dans transaction de commande, règlement idempotent, contrôle SQL différé du solde réservé, transitions terminales immuables.
+- CI avec PostGIS et migrations réelles sur base jetable ; tests concurrence, rollback, expiration et KYC. Résultats à confirmer.
+
 # 0.3.0-alpha.20 — Publication des produits
 
 - Galerie de cinq images distinctes, brouillons, pause, publication explicite et modération motivée.

@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.20 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.21 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -96,3 +96,6 @@ Voir [référentiel catalogue](docs/category-units.md).
 
 ### Publication des produits
 Voir [gestion et visibilité des produits](docs/product-publication.md).
+
+### Stocks et réservations
+Voir [Inventory](docs/inventory.md). Les ajustements nécessitent maintenant un requestId UUID stable. La CI applique les migrations sur un PostgreSQL/PostGIS de test et exécute les scénarios de concurrence.

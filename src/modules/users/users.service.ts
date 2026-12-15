@@ -32,12 +32,13 @@ export class UsersService {
   private async revoke(tx:Prisma.TransactionClient,id:string){await tx.session.updateMany({where:{userId:id,revokedAt:null},data:{revokedAt:new Date()}});}
   status(actor:string,id:string,active:boolean,reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
     if(target.role==='ADMIN'&&!principal.superAdmin)throw new ForbiddenException();
-    await tx.user.update({where:{id},data:{active}});if(!active){await tx.pinRecovery.deleteMany({where:{userId:id}});await tx.farmerChallenge.deleteMany({where:{phone:target.phone}});await this.revoke(tx,id);}
+    await tx.user.update({where:{id},data:{active}});if(!active){await tx.pinRecovery.deleteMany({where:{userId:id}});await tx.farmerChallenge.deleteMany({where:{phone:target.phone}});await tx.riderChallenge.deleteMany({where:{phone:target.phone}});await this.revoke(tx,id);}
     return {action:'USER_STATUS',details:{before:target.active,after:active}};
   });}
   role(actor:string,id:string,role:Role,reason:string){return this.mutate(actor,id,'users.manage',reason,async(tx,target,principal)=>{
     if(!principal.superAdmin)throw new ForbiddenException();
     if(target.role===role)throw new ConflictException('Rôle inchangé');
+    if(role==='RIDER'||target.role==='RIDER')throw new ForbiddenException('Les comptes Rider sont provisionnés séparément ; utiliser la suspension pour désactiver un Rider');
     await tx.userPermission.deleteMany({where:{userId:id}});
     await tx.partnerProfile.updateMany({where:{userId:id},data:{revision:{increment:1}}});
     await tx.kycRequest.updateMany({where:{userId:id,status:'PENDING'},data:{status:'SUPERSEDED'}});

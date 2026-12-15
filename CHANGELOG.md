@@ -1,3 +1,11 @@
+# 0.3.0-alpha.7 — Authentification Rider
+
+- Provisionnement administratif avec permission riders.provision, matricule unique, identité initiale et audit.
+- Activation et récupération distinctes par SMS ; aucun endpoint d'inscription publique.
+- Mot de passe Argon2id, verrouillage, tickets à usage unique, révocation et refresh limité au rôle.
+- Migration additive, reprise explicite des comptes Rider existants, tests de politique et documentation.
+- Accès Admin, fournisseur SMS réel et tests PostgreSQL à compléter.
+
 # 0.3.0-alpha.6 — Authentification Farmer
 
 - Inscription autonome avec identité initiale, OTP et mot de passe Argon2id.

@@ -166,15 +166,15 @@ export class AuthService {
     const accessToken=await this.jwt.signAsync({sub:data.userId,sid:data.sessionId});
     return {accessToken,refreshToken:data.refreshToken,tokenType:'Bearer',expiresIn:900};
   }
-  async refresh(token:string,ip:string,role:'CUSTOMER'|'FARMER'='CUSTOMER') {
+  async refresh(token:string,ip:string,role:'CUSTOMER'|'FARMER'|'RIDER'='CUSTOMER') {
     await this.limits.check('refresh:ip',ip,100,300);
     const hash=this.hash('refresh',token);
     const result=await this.db.$transaction(async tx=>{
       const initial=await tx.refreshToken.findUnique({where:{hash}});
       if(!initial) return null;
       await this.lock(tx,'session:'+initial.sessionId);
-      const row=await tx.refreshToken.findUnique({where:{hash},include:{session:{include:{user:true}}}});
-      if(!row || row.session.revokedAt || row.session.expiresAt<=new Date() || !row.session.user.active || row.session.user.role!==role || (role==='FARMER'&&!row.session.user.passwordHash)) return null;
+      const row=await tx.refreshToken.findUnique({where:{hash},include:{session:{include:{user:{include:{riderIdentity:true}}}}}});
+      if(!row || row.session.revokedAt || row.session.expiresAt<=new Date() || !row.session.user.active || row.session.user.role!==role || (role!=='CUSTOMER'&&!row.session.user.passwordHash) || (role==='RIDER'&&!row.session.user.riderIdentity?.activatedAt)) return null;
       if(row.usedAt){ await tx.session.update({where:{id:row.sessionId},data:{revokedAt:new Date()}}); return null; }
       const refreshToken=newSecret();
       await tx.refreshToken.update({where:{hash},data:{usedAt:new Date()}});

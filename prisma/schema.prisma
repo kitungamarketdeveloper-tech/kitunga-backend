@@ -19,6 +19,8 @@ model User {
   passwordHash String?
   farmerIdentity FarmerIdentity?
   farmerChallenges FarmerChallenge[]
+  riderIdentity RiderIdentity?
+  riderChallenges RiderChallenge[]
   role String @default("CUSTOMER")
   active Boolean @default(true)
   createdAt DateTime @default(now())
@@ -333,4 +335,37 @@ model FarmerLoginAttempt {
   attempts Int @default(0)
   lockedUntil DateTime?
   @@map("farmer_login_attempts")
+}
+
+model RiderIdentity {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  firstName String
+  lastName String
+  employeeCode String @unique
+  provisionedBy String
+  provisionedAt DateTime @default(now())
+  activatedAt DateTime?
+  @@map("rider_identities")
+}
+model RiderChallenge {
+  phone String
+  purpose String
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  otpHash String
+  expiresAt DateTime
+  attempts Int @default(0)
+  lockedUntil DateTime?
+  ticketHash String?
+  ticketExpiresAt DateTime?
+  @@id([phone, purpose])
+  @@index([userId])
+  @@map("rider_challenges")
+}
+model RiderLoginAttempt {
+  phone String @id
+  attempts Int @default(0)
+  lockedUntil DateTime?
+  @@map("rider_login_attempts")
 }

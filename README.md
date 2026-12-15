@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.6 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.7 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -37,9 +37,9 @@ Les tests HTTP utilisent des dépendances simulées. Le contrôle réel des serv
 
 Voir [guide de déploiement](docs/deployment/dokploy.md). Ne pas utiliser les identifiants d'exemple en production. Le mode paiement simulé est interdit en production ; aucun connecteur réel n'existe encore.
 
-## Transition alpha.6
+## Transition alpha.7
 
-Voir [Authentification Market](docs/security/market-auth.md). Les connexions PIN non-CUSTOMER sont désormais désactivées ; le parcours [Farmer](docs/security/farmer-auth.md) utilise désormais un mot de passe. Les parcours Rider et Admin ne sont pas encore disponibles. Cette version intermédiaire ne doit pas être déployée en production.
+Voir [Authentification Market](docs/security/market-auth.md). Les connexions PIN non-CUSTOMER sont désormais désactivées ; le parcours [Farmer](docs/security/farmer-auth.md) utilise désormais un mot de passe. Le parcours [Rider](docs/security/rider-auth.md) exige un provisionnement administratif préalable. L'authentification Admin n'est pas encore disponible. Cette version intermédiaire ne doit pas être déployée en production.
 
 ## Suivi
 

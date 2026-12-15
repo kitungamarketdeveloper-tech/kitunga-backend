@@ -7,7 +7,10 @@ import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 import { FarmerAuthService } from './farmer-auth.service';
 import { FarmerAuthController } from './farmer-auth.controller';
+import { RiderAuthService } from './rider-auth.service';
+import { RiderAuthController,AdminRiderProvisionController } from './rider-auth.controller';
+import { PermissionsGuard } from '../roles/permissions.guard';
 import { AuthRateLimit } from './rate-limit.service';
 import { ConfiguredSmsSender, SmsSender } from './sms.service';
-@Module({imports:[DatabaseModule,JwtModule.registerAsync({useFactory:()=>({secret:authConfig(process.env).jwtSecret,signOptions:{algorithm:'HS256',issuer:'kitunga-backend',audience:'kitunga-apps',expiresIn:900},verifyOptions:{algorithms:['HS256'],issuer:'kitunga-backend',audience:'kitunga-apps'}})})],controllers:[AuthController,FarmerAuthController],providers:[{provide:AUTH_CONFIG,useFactory:()=>authConfig(process.env)},{provide:SmsSender,useClass:ConfiguredSmsSender},AuthRateLimit,AuthService,FarmerAuthService,AuthGuard],exports:[AuthGuard,JwtModule]})
+@Module({imports:[DatabaseModule,JwtModule.registerAsync({useFactory:()=>({secret:authConfig(process.env).jwtSecret,signOptions:{algorithm:'HS256',issuer:'kitunga-backend',audience:'kitunga-apps',expiresIn:900},verifyOptions:{algorithms:['HS256'],issuer:'kitunga-backend',audience:'kitunga-apps'}})})],controllers:[AuthController,FarmerAuthController,RiderAuthController,AdminRiderProvisionController],providers:[{provide:AUTH_CONFIG,useFactory:()=>authConfig(process.env)},{provide:SmsSender,useClass:ConfiguredSmsSender},AuthRateLimit,AuthService,FarmerAuthService,RiderAuthService,PermissionsGuard,AuthGuard],exports:[AuthGuard,JwtModule]})
 export class AuthModule {}

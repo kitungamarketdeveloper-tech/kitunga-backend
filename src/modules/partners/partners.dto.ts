@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsUUID, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
-import { KYC_STATUSES, OPERATORS, PARTNER_ROLES, VEHICLE_TYPES } from './partner.policy';
+import { IsBoolean, IsUUID, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { KYC_STATUSES, PARTNER_ROLES, VEHICLE_TYPES } from './partner.policy';
 const trim=({value}:{value:unknown})=>typeof value==='string'?value.trim():value;
 class BaseProfileDto {
  @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) firstName!:string;
@@ -11,10 +11,18 @@ class BaseProfileDto {
  @ApiProperty() @IsNumber({allowNaN:false,allowInfinity:false}) @Min(-90) @Max(90) latitude!:number;
  @ApiProperty() @IsNumber({allowNaN:false,allowInfinity:false}) @Min(-180) @Max(180) longitude!:number;
 }
-export class FarmerProfileDto extends BaseProfileDto {
+export class FarmerProfileDto {
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) firstName!:string;
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) lastName!:string;
  @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(180) farmName!:string;
- @ApiProperty() @Matches(/^\+243\d{9}$/) payoutPhone!:string;
- @ApiProperty({enum:[...OPERATORS]}) @IsIn([...OPERATORS]) payoutOperator!:typeof OPERATORS[number];
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @Transform(trim) @IsString() @MaxLength(1000) farmDescription?:string|null;
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) pickupCity!:string;
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) commune!:string;
+ @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(250) address!:string;
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @Transform(trim) @IsString() @MaxLength(250) pickupLandmark?:string|null;
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @Transform(trim) @IsString() @MaxLength(500) pickupInstructions?:string|null;
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @IsNumber({allowNaN:false,allowInfinity:false}) @Min(-90) @Max(90) latitude?:number|null;
+ @ApiPropertyOptional({nullable:true}) @IsOptional() @IsNumber({allowNaN:false,allowInfinity:false}) @Min(-180) @Max(180) longitude?:number|null;
 }
 export class RiderProfileDto extends BaseProfileDto {
  @ApiProperty({enum:[...VEHICLE_TYPES]}) @IsIn([...VEHICLE_TYPES]) vehicleType!:typeof VEHICLE_TYPES[number];

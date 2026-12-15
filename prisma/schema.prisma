@@ -165,9 +165,13 @@ model PartnerProfile {
   lastName String
   commune String
   address String
-  latitude Float
-  longitude Float
+  latitude Float?
+  longitude Float?
   farmName String?
+  farmDescription String?
+  pickupCity String?
+  pickupLandmark String?
+  pickupInstructions String?
   vehicleType String?
   vehiclePlate String?
   payoutPhone String?

@@ -1,3 +1,10 @@
+# 0.3.0-alpha.14 — Profil Farmer et collecte
+
+- Consultation de l'identité dès l'inscription et profil professionnel enrichi (description, ville, repère, instructions, GPS facultatif par paire).
+- Dissociation de la configuration Mobile Money, préservation des données historiques et synchronisation d'identité.
+- Répertoire incluant les producteurs inscrits sans profil complet ; révision KYC et invalidation des autorisations financières lors d'une modification.
+- Helper d'instantané de collecte, tests de politique et service simulé, migration additive ; CI à confirmer.
+
 # 0.3.0-alpha.13 — Organisations et éligibilité B2B
 
 - Profil professionnel enrichi et types grossiste, détaillant, institution.

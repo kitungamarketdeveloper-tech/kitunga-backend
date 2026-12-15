@@ -10,6 +10,7 @@ import { SmsSender } from './sms.service';
 import { AuthRateLimit } from './rate-limit.service';
 import { sessionContext } from './session.policy';
 import { recoveryState } from './market-auth.policy';
+import { farmerProfileComplete } from '../partners/farmer-profile.policy';
 import { farmerAccount, farmerEligible, farmerChallengeOwner, farmerScopes, farmerPasswordScope, type FarmerPurpose } from './farmer-auth.policy';
 import type { FarmerEnrollDto, FarmerTicketDto } from './farmer-auth.dto';
 const minutes=(n:number)=>new Date(Date.now()+n*60000);
@@ -132,8 +133,8 @@ export class FarmerAuthService {
   });
  }
  async me(userId:string){
-  const user=await this.db.user.findUnique({where:{id:userId},select:{id:true,role:true,active:true,phone:true,farmerIdentity:{select:{firstName:true,lastName:true,farmName:true}},partnerProfiles:{where:{role:'FARMER'},select:{firstName:true,lastName:true,farmName:true},take:1}}});
+  const user=await this.db.user.findUnique({where:{id:userId},select:{id:true,role:true,active:true,phone:true,farmerIdentity:{select:{firstName:true,lastName:true,farmName:true}},partnerProfiles:{where:{role:'FARMER'},select:{userId:true,role:true,revision:true,firstName:true,lastName:true,farmName:true,pickupCity:true,commune:true,address:true,pickupLandmark:true,pickupInstructions:true,latitude:true,longitude:true},take:1}}});
   if(!farmerAccount(user))throw new ForbiddenException();
-  return {id:user.id,role:user.role,phone:user.phone,profile:user.partnerProfiles[0]??user.farmerIdentity,professionalProfileCompleted:user.partnerProfiles.length>0};
+  const p=user.partnerProfiles[0];return {id:user.id,role:user.role,phone:user.phone,profile:p?{firstName:p.firstName,lastName:p.lastName,farmName:p.farmName}:user.farmerIdentity,professionalProfileCompleted:farmerProfileComplete(p)};
  }
 }

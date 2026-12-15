@@ -16,6 +16,9 @@ model User {
   id String @id @default(uuid())
   phone String @unique
   pinHash String
+  passwordHash String?
+  farmerIdentity FarmerIdentity?
+  farmerChallenges FarmerChallenge[]
   role String @default("CUSTOMER")
   active Boolean @default(true)
   createdAt DateTime @default(now())
@@ -299,4 +302,35 @@ model BusinessPricingApproval {
  approved Boolean
  updatedAt DateTime @updatedAt
  @@map("business_pricing_approvals")
+}
+
+model FarmerIdentity {
+  userId String @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName String
+  lastName String
+  farmName String
+  createdAt DateTime @default(now())
+  @@map("farmer_identities")
+}
+model FarmerChallenge {
+  phone String
+  purpose String
+  userId String?
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  otpHash String
+  expiresAt DateTime
+  attempts Int @default(0)
+  lockedUntil DateTime?
+  ticketHash String?
+  ticketExpiresAt DateTime?
+  @@id([phone, purpose])
+  @@index([userId])
+  @@map("farmer_challenges")
+}
+model FarmerLoginAttempt {
+  phone String @id
+  attempts Int @default(0)
+  lockedUntil DateTime?
+  @@map("farmer_login_attempts")
 }

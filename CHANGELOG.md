@@ -1,10 +1,17 @@
+# 0.3.0-alpha.6 — Authentification Farmer
+
+- Inscription autonome avec identité initiale, OTP et mot de passe Argon2id.
+- Récupération par SMS, scopes distincts, limite de tentatives, tickets à usage unique et révocation des sessions.
+- Refresh et routes d'identité séparés Market/Farmer ; invalidation des identifiants Farmer lors d'un changement de rôle.
+- Migration additive, tests de politiques et documentation. SMS réel et tests d'intégration PostgreSQL à compléter.
+
 # 0.3.0-alpha.5 — Alignement parcours Market
 
 - Inscription avec nom affiché et profil acheteur créé atomiquement.
 - Récupération du PIN par SMS avec scopes et ticket distincts, révocation des sessions et audit.
 - Routes Market explicites et restriction de la connexion PIN aux acheteurs ; autres parcours en attente.
 - Migration additive et feuille de route 50 étapes.
-- Validation runtime et publication GitHub en attente.
+- Publication GitHub effectuée ; Backend CI #1 réussie.
 
 ## 0.3.0-alpha.4
 - Tarifs B2C/B2B par devise et unité, paliers, historique, devis exact et éligibilité administrative B2B.

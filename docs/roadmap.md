@@ -6,7 +6,8 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 |---|---|---|
 | 01–03 | Fondations NestJS, PostgreSQL/PostGIS, Redis, Docker, configuration | Code existant |
 | 04 | Auth Market : inscription, PIN et récupération | Amendement alpha.5 rédigé |
-| 05–07 | Auth Farmer, Rider provisionné par Admin, Auth Admin/MFA/Email | À faire |
+| 05 | Auth Farmer : téléphone/mot de passe, inscription SMS, récupération | Implémenté alpha.6, CI à vérifier |
+| 06–07 | Auth Rider provisionné par Admin, Auth Admin/MFA/Email | À faire |
 | 08–10 | Récupération et changement de téléphone, PIN financier, Users/RBAC/sessions | À enrichir |
 | 11–17 | Customers/adresses, organisations, Farmer, Rider/disponibilité, Media, KYC multipièces, destinations Mobile Money | À enrichir |
 | 18–23 | Catégories/unités, catalogue, stock, pricing, recherche/accueil, favoris | À enrichir (Inventory déjà rédigé) |
@@ -17,4 +18,4 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 05 authentification Farmer. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 06 authentification et provisionnement administratif Rider. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Req, UseGuards, Header } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Req, UseGuards, Header, ForbiddenException } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AuthService } from './auth.service';
@@ -17,6 +17,6 @@ export class AuthController {
   @Post('pin/recovery/verify') @HttpCode(200) @Header('Cache-Control','no-store') verifyRecovery(@Body() dto:OtpDto,@Req() req:Request){return this.auth.verifyPinRecovery(dto.phone,dto.otp,this.ip(req));}
   @Post('pin/recovery/reset') @HttpCode(204) @Header('Cache-Control','no-store') async reset(@Body() dto:ResetPinDto,@Req() req:Request){await this.auth.resetPin(dto.phone,dto.pin,dto.ticket,this.ip(req));}
   @Post('refresh') @HttpCode(200) @Header('Cache-Control','no-store') refresh(@Body() dto:RefreshDto,@Req() req:Request){return this.auth.refresh(dto.refreshToken,this.ip(req));}
-  @Post('logout') @HttpCode(204) @ApiBearerAuth() @UseGuards(AuthGuard) async logout(@Req() req:AuthRequest){await this.auth.logout(req.identity.sessionId,req.identity.userId);}
-  @Get('me') @ApiBearerAuth() @UseGuards(AuthGuard) @Header('Cache-Control','no-store') me(@Req() req:AuthRequest){return {id:req.identity.userId,phone:req.identity.phone,role:req.identity.role};}
+  @Post('logout') @HttpCode(204) @ApiBearerAuth() @UseGuards(AuthGuard) async logout(@Req() req:AuthRequest){if(req.identity.role!=='CUSTOMER')throw new ForbiddenException();await this.auth.logout(req.identity.sessionId,req.identity.userId);}
+  @Get('me') @ApiBearerAuth() @UseGuards(AuthGuard) @Header('Cache-Control','no-store') me(@Req() req:AuthRequest){if(req.identity.role!=='CUSTOMER')throw new ForbiddenException();return {id:req.identity.userId,phone:req.identity.phone,role:req.identity.role};}
 }

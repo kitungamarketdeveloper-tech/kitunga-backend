@@ -1,0 +1,71 @@
+# Kitunga Backend
+
+Version 0.3.0-alpha.5 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+
+## Développement local
+
+Prérequis : Node.js 22, Corepack, Docker Compose.
+
+```bash
+corepack enable
+cp .env.example .env
+docker compose -f docker-compose.dev.yml up -d
+pnpm install --no-frozen-lockfile
+pnpm db:migrate
+pnpm start:dev
+```
+
+Dans un autre terminal, `pnpm build && pnpm start:worker`.
+
+- API : http://localhost:3000/api/v1
+- Liveness : `/api/v1/health/live`
+- Readiness (PostGIS + Redis) : `/api/v1/health/ready`
+- Swagger : http://localhost:3000/docs (si activé)
+
+## Tests
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm build
+```
+
+Les tests HTTP utilisent des dépendances simulées. Le contrôle réel des services se fait via readiness après démarrage Docker. Le lockfile doit être généré au premier accès au registre npm, puis versionné et les installations Docker/CI rendues strictement reproductibles.
+
+## Dokploy
+
+Voir [guide de déploiement](docs/deployment/dokploy.md). Ne pas utiliser les identifiants d'exemple en production. Le mode paiement simulé est interdit en production ; aucun connecteur réel n'existe encore.
+
+## Transition alpha.5
+
+Voir [Authentification Market](docs/security/market-auth.md). Les connexions PIN non-CUSTOMER sont désormais désactivées ; les parcours Farmer, Rider et Admin ne sont pas encore disponibles. Cette version intermédiaire ne doit pas être déployée en production.
+
+## Suivi
+
+Voir [roadmap](docs/roadmap.md). Les étapes 1–3 sont amorcées ; leur validation reste en attente de l'installation et des tests complets.
+
+## Auth (0.2.0-alpha.1)
+Generate `AUTH_JWT_SECRET` and `AUTH_PEPPER` separately (`openssl rand -hex 32` twice), then set them in `.env` or Dokploy. See `docs/security/auth.md`. SMS is disabled until an actual provider is integrated. The mock is test-only and does not expose OTPs.
+
+### Administration des comptes (v0.2.0-alpha.3)
+
+Consulter [RBAC et amorçage du premier administrateur](docs/security/rbac.md). Les permissions administratives sont gérées via `/api/v1/admin/users`.
+
+## Acheteurs
+Voir [documentation du module Customers](docs/customers.md).
+
+## Producteurs, livreurs et KYC
+Voir [documentation](docs/partners-kyc.md). Vérification manuelle provisoire, intégration des pièces et prestataires à compléter.
+
+## Médias
+Voir [configuration S3 et limites](docs/media.md).
+
+### Catalogue (alpha.2)
+Routes `/api/v1/catalog/categories`, `/units`, `/products`, `/products/:id` et `/products/:id/images/:mediaId` (relatives à `/api/v1/catalog`). Gestion propriétaire sous `/api/v1/farmers/me/products`, supervision sous `/api/v1/admin/catalog`. Permissions `catalog.read`, `catalog.manage`. Les produits sont initialement inactifs; une catégorie active et au moins une image appartenant au producteur sont requises pour publier. La publication ne signifie pas encore que le produit est achetable : le panier et les commandes restent à intégrer. Les images restent privées dans S3, avec des liens temporaires. Deux niveaux de catégories et huit images maximum par produit. Les catégories initiales sont insérées par migration. Aucun secret dans les sources.
+
+### Stocks
+Voir [documentation Inventory](docs/inventory.md).
+
+### Tarification
+Voir [documentation Pricing](docs/pricing.md).

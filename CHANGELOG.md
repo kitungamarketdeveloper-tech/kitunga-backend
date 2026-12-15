@@ -1,3 +1,9 @@
+# 0.3.0-alpha.23 — Recherche et accueil Market
+
+- Recherche publique multi-termes insensible aux accents français, filtres d'offres, disponibilité par MOQ, pagination et tri déterministes.
+- Accueil centralisé, recommandations éditoriales auditées, nouveautés, carousels ciblés et programmés. Popularité transactionnelle non disponible avant commandes.
+- Index PostgreSQL trigrammes et tarifs, tests DTO et intégration réelle du catalogue. CI #18 précédente réussie ; nouvelle CI à confirmer.
+
 # 0.3.0-alpha.22 — Conditionnements et tarification
 
 - Identité tarifaire incluant la capacité, enregistrement groupé atomique, versions courantes indépendantes et audit.

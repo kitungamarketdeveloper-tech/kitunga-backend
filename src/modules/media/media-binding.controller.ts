@@ -1,8 +1,8 @@
-import { Body,Controller,Delete,Get,Header,HttpCode,Param,ParseUUIDPipe,Put,Req,UseGuards } from '@nestjs/common';
+import { Body,Controller,Delete,Get,Header,HttpCode,Param,ParseUUIDPipe,Put,Query,Req,UseGuards } from '@nestjs/common';
 import { ApiBearerAuth,ApiTags } from '@nestjs/swagger';
 import { AuthGuard,type AuthRequest } from '../auth/auth.guard';
 import { PermissionsGuard,RequirePermission } from '../roles/permissions.guard';
-import { BindMediaDto,BannerMediaDto } from './media-binding.dto';
+import { BindMediaDto,BannerMediaDto,BannerQueryDto } from './media-binding.dto';
 import { MediaBindingService } from './media-binding.service';
 @ApiTags('Photo de profil') @ApiBearerAuth() @UseGuards(AuthGuard) @Controller('media/profile')
 export class ProfileMediaController{
@@ -15,7 +15,7 @@ export class ProfileMediaController{
 export class PublicMediaController{
  constructor(private readonly svc:MediaBindingService){}
  @Get('categories/:id/image') @Header('Cache-Control','no-store') category(@Param('id',ParseUUIDPipe) id:string){return this.svc.categoryImage(id);}
- @Get('banners') @Header('Cache-Control','no-store') banners(){return this.svc.banners();}
+ @Get('banners') @Header('Cache-Control','no-store') banners(@Query() q:BannerQueryDto){return this.svc.banners(q.segment);}
 }
 @ApiTags('Administration médias catalogue') @ApiBearerAuth() @UseGuards(AuthGuard,PermissionsGuard) @RequirePermission('catalog.manage') @Controller('admin/catalog')
 export class AdminMediaBindingController{

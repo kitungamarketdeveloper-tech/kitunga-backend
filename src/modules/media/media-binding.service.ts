@@ -7,7 +7,7 @@ import type { AuthRequest } from '../auth/auth.guard';
 import type { BannerMediaDto } from './media-binding.dto';
 type Identity=AuthRequest['identity'];
 type Kind='PROFILE'|'CATEGORY'|'BANNER';
-const safe={id:true,kind:true,targetId:true,mediaId:true,title:true,position:true,active:true,updatedAt:true} satisfies Prisma.MediaBindingSelect;
+const safe={id:true,kind:true,targetId:true,mediaId:true,title:true,position:true,active:true,audience:true,startsAt:true,endsAt:true,updatedAt:true} satisfies Prisma.MediaBindingSelect;
 @Injectable()
 export class MediaBindingService{
  constructor(private readonly db:PrismaService,private readonly storage:StorageService){}
@@ -45,9 +45,11 @@ export class MediaBindingService{
  });}
  async bindBanner(i:Identity,id:string,dto:BannerMediaDto){return this.mutate(i,async tx=>{
   await this.principal(tx,i,true);await this.file(tx,i.userId,dto.mediaId,'BANNER');
-  const data={mediaId:dto.mediaId,title:dto.title??null,position:dto.position,active:dto.active};
+  const startsAt=dto.startsAt?new Date(dto.startsAt):null,endsAt=dto.endsAt?new Date(dto.endsAt):null;
+  if((startsAt&&!Number.isFinite(startsAt.getTime()))||(endsAt&&!Number.isFinite(endsAt.getTime()))||(startsAt&&endsAt&&startsAt>=endsAt))throw new BadRequestException('Période de publication invalide');
+  const data={mediaId:dto.mediaId,title:dto.title??null,position:dto.position,active:dto.active,audience:dto.audience??'ALL',startsAt,endsAt};
   const b=await tx.mediaBinding.upsert({where:{kind_targetId:{kind:'BANNER',targetId:id}},create:{kind:'BANNER',targetId:id,...data},update:data,select:safe});
-  await tx.accessAudit.create({data:{actorId:i.userId,targetId:id,action:'BANNER_SAVED',details:{mediaId:dto.mediaId,active:dto.active,position:dto.position}}});return b;
+  await tx.accessAudit.create({data:{actorId:i.userId,targetId:id,action:'BANNER_SAVED',details:{mediaId:dto.mediaId,active:dto.active,position:dto.position,audience:data.audience,startsAt:startsAt?.toISOString()??null,endsAt:endsAt?.toISOString()??null}}});return b;
  });}
  async unbind(i:Identity,kind:Kind,id:string){return this.mutate(i,async tx=>{
   await this.principal(tx,i,kind!=='PROFILE');
@@ -63,8 +65,9 @@ export class MediaBindingService{
   if(!b)throw new NotFoundException();
   return {mediaId:b.mediaId,url:await this.storage.url(b.media.bucket,b.media.key,true),expiresIn:60};
  }
- async banners(){
-  const rows=await this.db.mediaBinding.findMany({where:{kind:'BANNER',active:true,media:{purpose:'BANNER',status:'READY'}},include:{media:true},orderBy:[{position:'asc'},{targetId:'asc'}],take:20});
+ async banners(segment='B2C'){
+  const now=new Date();
+  const rows=await this.db.mediaBinding.findMany({where:{kind:'BANNER',active:true,audience:{in:['ALL',segment]},AND:[{OR:[{startsAt:null},{startsAt:{lte:now}}]},{OR:[{endsAt:null},{endsAt:{gt:now}}]}],media:{purpose:'BANNER',status:'READY'}},include:{media:true},orderBy:[{position:'asc'},{targetId:'asc'}],take:20});
   return Promise.all(rows.map(async b=>({id:b.targetId,title:b.title,position:b.position,mediaId:b.mediaId,url:await this.storage.url(b.media.bucket,b.media.key,true),expiresIn:60})));
  }
 }

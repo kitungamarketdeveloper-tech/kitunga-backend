@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../src/database/prisma.service';
+import { MarketSearchService } from '../src/modules/catalog/market-search.service';
+import { MarketQuery } from '../src/modules/catalog/market-query.dto';
 import { PricingService } from '../src/modules/pricing/pricing.service';
 import { InventoryService } from '../src/modules/inventory/inventory.service';
 const enabled=process.env.RUN_DB_INTEGRATION==='1';
@@ -84,6 +86,25 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await expect(pricing.saveMany(id,farmerId,[dto,{...dto,saleUnit:'KG',stockPerSale:2}])).rejects.toThrow('Facteur de conversion');
   expect(await db.priceVersion.count({where:{productId:id}})).toBe(0);
  });
+ it('searches French accents, filters matching offers and sorts by initial price',async()=>{
+  const a=await product(100),b=await product(1),c=await product(100),pricing=new PricingService(db),market=new MarketSearchService(db);
+  await db.product.update({where:{id:a},data:{name:'Épinards Frais CI-MARKET',origin:'Nsele'}});
+  await db.product.update({where:{id:b},data:{name:'Epinards CI-MARKET',origin:'Nsele'}});
+  await db.product.update({where:{id:c},data:{name:'Épinards CI-MARKET',origin:'Nsele'}});
+  const dto={segment:'B2B',currency:'USD',saleUnit:'SAC',stockPerSale:20,tiers:[{minQuantity:2,unitAmount:'4000'}]};
+  await pricing.saveMany(a,farmerId,[dto,{...dto,currency:'CDF',tiers:[{minQuantity:1,unitAmount:'100'}]},{...dto,saleUnit:'KG',stockPerSale:1,tiers:[{minQuantity:1,unitAmount:'10'}]}]);
+  await pricing.save(b,farmerId,{...dto,tiers:[{minQuantity:1,unitAmount:'1000'}]});
+  await pricing.save(c,farmerId,{...dto,segment:'B2C'});
+  const q=Object.assign(new MarketQuery(),{search:'epinards CI-MARKET',segment:'B2B',currency:'USD',saleUnit:'SAC',availability:'IN_STOCK',sort:'price_asc'});
+  const res=await market.list(q);expect(res.total).toBe(1);expect(res.items[0]).toMatchObject({id:a,displayPrice:'4000',available:100,purchasable:true});expect(res.items[0].prices).toHaveLength(1);
+  expect((await market.list({...q,availability:'OUT_OF_STOCK'})).items.map(p=>p.id)).toEqual([b]);
+  expect((await market.list({...q,maxPrice:'3999'})).total).toBe(0);
+  expect((await market.list({...q,page:2})).total).toBe(1);
+  expect((await market.list({...q,search:'%'})).total).toBe(0);
+  const admin=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'ci-only',role:'ADMIN',superAdmin:true}});
+  await market.featured(admin.id,a,1);expect((await market.list(q,true)).items.map(p=>p.id)).toEqual([a]);
+  await db.product.update({where:{id:a},data:{blocked:true,active:false}});expect((await market.list(q,true)).total).toBe(0);
+ },20000);
  it('masks products after KYC revision changes but allows releasing existing reservations',async()=>{
   const id=await product(10),ref=randomUUID();await svc.reserve(id,ref,2,future());
   await db.partnerProfile.update({where:{userId_role:{userId:farmerId,role:'FARMER'}},data:{revision:{increment:1}}});

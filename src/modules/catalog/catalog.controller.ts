@@ -4,15 +4,19 @@ import { AuthGuard, type AuthRequest } from '../auth/auth.guard';
 import { PermissionsGuard, RequirePermission } from '../roles/permissions.guard';
 import { ActivationDto, CatalogQuery, CategoryDto, CategoryUpdateDto, ModerationDto, ProductDto, UNITS } from './catalog.dto';
 import { UNIT_DEFINITIONS } from './category.policy';
+import { MarketQuery,MarketContextDto,FeaturedDto } from './market-query.dto';
+import { MarketSearchService } from './market-search.service';
+import { MediaBindingService } from '../media/media-binding.service';
 import { CatalogService } from './catalog.service';
 @ApiTags('Catalogue') @Controller('catalog')
 export class CatalogController {
- constructor(private readonly svc:CatalogService){}
+ constructor(private readonly svc:CatalogService,private readonly market:MarketSearchService,private readonly media:MediaBindingService){}
+ @Get('home') @Header('Cache-Control','no-store') async home(@Query() q:MarketContextDto){const base=Object.assign(new MarketQuery(),q,{limit:12,availability:'IN_STOCK',sort:'newest'});const [categories,banners,recommended,newest]=await Promise.all([this.svc.categories(),this.media.banners(q.segment),this.market.list(base,true),this.market.list(base)]);return {segment:q.segment,currency:q.currency,categories,banners,recommended:{source:'EDITORIAL',items:recommended.items},newest:newest.items,popular:{source:'NOT_AVAILABLE',items:[]}};}
  @Get('categories') categories(){return this.svc.categories();}
  @Get('units') units(){return UNITS;}
  @Get('unit-definitions') unitDefinitions(){return UNIT_DEFINITIONS;}
  @Get('categories/:id') category(@Param('id',ParseUUIDPipe) id:string){return this.svc.category(id);}
- @Get('products') list(@Query() q:CatalogQuery){return this.svc.list(q,'public');}
+ @Get('products') @Header('Cache-Control','no-store') list(@Query() q:MarketQuery){return this.market.list(q);}
  @Get('products/:id') get(@Param('id',ParseUUIDPipe) id:string){return this.svc.get(id,'public');}
  @Get('products/:id/images/:mediaId') @Header('Cache-Control','no-store') image(@Param('id',ParseUUIDPipe) id:string,@Param('mediaId',ParseUUIDPipe) mediaId:string){return this.svc.image(id,mediaId);}
 }
@@ -27,7 +31,8 @@ export class FarmerCatalogController {
 }
 @ApiTags('Administration catalogue') @ApiBearerAuth() @UseGuards(AuthGuard,PermissionsGuard) @Controller('admin/catalog')
 export class AdminCatalogController {
- constructor(private readonly svc:CatalogService){}
+ constructor(private readonly svc:CatalogService,private readonly market:MarketSearchService){}
+ @Patch('products/:id/featured') @RequirePermission('catalog.manage') featured(@Req() r:AuthRequest,@Param('id',ParseUUIDPipe) id:string,@Body() dto:FeaturedDto){return this.market.featured(r.identity.userId,id,dto.rank);}
  @Get('categories') @RequirePermission('catalog.read') categories(){return this.svc.categories(true);}
  @Get('categories/:id') @RequirePermission('catalog.read') category(@Param('id',ParseUUIDPipe) id:string){return this.svc.category(id,true);}
  @Put('categories/:id') @RequirePermission('catalog.manage') updateCategory(@Req() r:AuthRequest,@Param('id',ParseUUIDPipe) id:string,@Body() dto:CategoryUpdateDto){return this.svc.updateCategory(r.identity.userId,id,dto);}

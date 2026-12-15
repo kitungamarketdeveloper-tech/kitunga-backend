@@ -266,6 +266,7 @@ model Product {
  blocked Boolean @default(false)
  publishedAt DateTime?
  moderationReason String?
+ featuredRank Int?
  images ProductImage[]
  inventory Inventory?
  prices PriceVersion[]
@@ -558,6 +559,9 @@ model MediaBinding {
  position Int @default(0)
  title String?
  active Boolean @default(true)
+ audience String @default("ALL")
+ startsAt DateTime?
+ endsAt DateTime?
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  @@unique([kind,targetId])

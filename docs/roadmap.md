@@ -45,8 +45,9 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 41–42 | Litiges et avis vérifiés | CI #38 et #39 réussies. Exécution financière des litiges incomplète |
 | 43 | Tickets d’assistance | Alpha.44, CI #40 réussie |
 | 44 | Notifications internes | Alpha.45, CI #41 réussie |
-| 45 | Alertes administratives | Alpha.46, validation en cours |
-| 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
+| 45 | Alertes administratives | Alpha.46, CI #42 réussie |
+| 46 | Tableaux de bord Admin, Farmer et Rider | Alpha.47, validation en cours |
+| 47–48 | Registres, rapports, paramètres, recherche et audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochaine étape 46 — Tableaux de bord. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochaine étape 47 — Registres, rapports, paramètres et recherche. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

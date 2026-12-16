@@ -906,6 +906,7 @@ model RiderMission {
  @@index([riderId,assignedAt])
  @@index([orderId,assignedAt])
  @@index([status,assignedAt])
+ @@index([status,closedAt], map:"dashboard_delivered_idx")
  @@map("rider_missions")
 }
 model MissionEvent {
@@ -1149,6 +1150,8 @@ model OrderEscrow {
  allocatedAt DateTime @default(now())
  settledAt DateTime?
  @@index([paymentId,state])
+ @@index([allocatedAt,orderId], map:"dashboard_allocated_idx")
+ @@index([state,settledAt], map:"dashboard_settled_idx")
  @@map("order_escrows")
 }
 

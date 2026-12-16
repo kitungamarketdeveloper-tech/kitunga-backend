@@ -1,3 +1,5 @@
+import { DashboardService } from '../src/modules/dashboard/dashboard.service';
+import { RiderPayService } from '../src/modules/rider-pay/rider-pay.service';
 import { AlertsService } from '../src/modules/alerts/alerts.service';
 import { DisputesService } from '../src/modules/disputes/disputes.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
@@ -623,6 +625,8 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
    await missions.journey(ri,m.id,{action:'ARRIVE_DELIVERY',requestId:randomUUID(),expectedRevision:7});
    return m.id;
   }
+  const riderPay = new RiderPayService(db, ledger);
+  await riderPay.save(ai, 'USD', '125');
   const missionId=await journey(orderId);
   await expect(db.$transaction(tx=>escrow.releaseInTransaction(tx,missionId))).rejects.toThrow();
   const confirmation=new DeliveryConfirmationService(db,{jwtSecret:'ci-only',pepper:'ci-only',sms:'mock'},rate,escrow);
@@ -690,6 +694,27 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await expect(db.$transaction(tx=>escrow.releaseInTransaction(tx,mid))).rejects.toThrow();
   expect(await db.ledgerJournal.count({where:{sourceType:'DISPUTE_HOLD',sourceId:oid}})).toBe(1);
   expect((await ledger.trialBalance(ai)).currencies.every(v=>v.balanced)).toBe(true);
+  const dashboard = new DashboardService(db);
+  await expect(dashboard.get(a.i)).rejects.toThrow();
+  const overview = await dashboard.get(ai);
+  expect(overview).toMatchObject({
+    role: 'ADMIN', deliveries: 1,
+    protectedFunds: [{ currency: 'USD', disputed: '1300', held: '0', total: '1300' },
+      { currency: 'CDF', total: '0' }],
+  });
+  if (overview.role !== 'ADMIN') throw new Error('Unexpected dashboard');
+  expect(overview.activity?.reduce((n, row) => n + row.orders, 0)).toBe(2);
+  expect(overview.recentOrders).toHaveLength(2);
+  const producer = await dashboard.get(fi);
+  expect(producer).toMatchObject({
+    role: 'FARMER',
+    balances: [{ currency: 'USD', available: '940', disputed: '940' }, { currency: 'CDF', available: '0' }],
+    sales: [{ currency: 'USD', gross: '1000', net: '940' }, { currency: 'CDF', gross: '0' }],
+  });
+  if (producer.role !== 'FARMER') throw new Error('Unexpected dashboard');
+  expect(producer.sales[0].daily).toHaveLength(7);
+  expect(JSON.stringify(producer)).not.toContain(a.i.userId);
+  expect(await dashboard.get(ri)).toMatchObject({ role: 'RIDER', recent: [] });
   // CI-only credentials; real FinancialPinService grants and consumption.
   await db.user.update({where:{id:farmerId},data:{passwordHash:'ci-only-not-a-login-secret'}});
   const profile=await db.partnerProfile.findUniqueOrThrow({where:{userId_role:{userId:farmerId,role:'FARMER'}}});
@@ -793,6 +818,12 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await expect(alerts.list(actor, page)).rejects.toThrow();
   await db.session.update({ where: { id: agentSession.id }, data: { mfaVerifiedAt: new Date() } });
   await expect(alerts.list(actor, { ...page, source: 'INCIDENT' })).rejects.toThrow();
+  await expect(dashboard.get(actor)).rejects.toThrow();
+  await db.userPermission.create({ data: { userId: agent.id, permission: 'orders.read' } });
+  const limited = await dashboard.get(actor);
+  expect(limited).toMatchObject({ deliveries: null, openDisputes: null, protectedFunds: null });
+  if (limited.role !== 'ADMIN') throw new Error('Unexpected dashboard');
+  expect(limited.recentOrders?.every(row => row.buyer === null && row.delivery === null)).toBe(true);
   const visible = await alerts.list(actor, page);
   expect(visible.items.every(row => row.source === 'RECONCILIATION')).toBe(true);
   expect((await alerts.summary(actor)).every(row => row.source === 'RECONCILIATION')).toBe(true);
@@ -829,6 +860,18 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const control=await reconciler.controls(ai);
   expect(control.controls.find(x=>x.code==='LEDGER_PROJECTION_MISMATCH')?.count).toBe('0');
   expect(await db.ledgerJournal.count()).toBe(before);
+  await riderPay.accrue(ai, missionId);
+  expect(await dashboard.get(ri)).toMatchObject({
+    recent: [{ missionId, amount: '125', paid: false }],
+    earnings: [{ currency: 'USD', total: '125', pending: '125', paid: '0' }, { currency: 'CDF', total: '0' }],
+  });
+  await riderPay.settle(ai, { riderId: rider.id, currency: 'USD', missionIds: [missionId],
+    requestId: randomUUID(), reference: randomUUID(), method: 'BANK', proofReference: randomUUID(),
+    paidAt: new Date().toISOString() });
+  expect(await dashboard.get(ri)).toMatchObject({
+    recent: [{ missionId, paid: true }],
+    earnings: [{ currency: 'USD', total: '125', pending: '0', paid: '125' }, { currency: 'CDF', total: '0' }],
+  });
   // Poll claims do not reissue transfers or select terminal successes.
   const poller=new ReconciliationPoller(db,'mock',payments,disburse);
   expect((await poller.claim()).some(x=>x.subjectId===w2.requestId)).toBe(false);

@@ -1,3 +1,8 @@
+# 0.3.0-alpha.47 — Tableaux de bord
+
+- Indicateurs Admin, Farmer et Rider selon la session. Périodes en heure de Kinshasa et devises séparées.
+- Tests de visibilité, ventes libérées, rémunérations et règlements Rider sur PostgreSQL.
+
 # 0.3.0-alpha.46 — Alertes administratives
 
 - Registre des incidents, litiges et écarts de rapprochement avec reprise des dossiers ouverts.

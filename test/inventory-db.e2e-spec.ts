@@ -865,9 +865,23 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
     recent: [{ missionId, amount: '125', paid: false }],
     earnings: [{ currency: 'USD', total: '125', pending: '125', paid: '0' }, { currency: 'CDF', total: '0' }],
   });
-  await riderPay.settle(ai, { riderId: rider.id, currency: 'USD', missionIds: [missionId],
+  const riderSettlement = { riderId: rider.id, currency: 'USD', missionIds: [missionId],
     requestId: randomUUID(), reference: randomUUID(), method: 'BANK', proofReference: randomUUID(),
-    paidAt: new Date().toISOString() });
+    paidAt: new Date().toISOString() };
+  await expect(riderPay.settle(ai, riderSettlement)).rejects.toThrow('Solde comptable insuffisant');
+  expect(await db.riderSettlementLine.count({ where: { missionId } })).toBe(0);
+  // Simulate the PSP remittance in the disposable database before recording the payout.
+  await db.$transaction(async tx => {
+    await ledger.lockInTransaction(tx);
+    const bank = await ledger.accountInTransaction(tx, 'BANK_CASH', 'USD');
+    const clearing = await ledger.accountInTransaction(tx, 'PSP_CLEARING', 'USD');
+    await ledger.postInTransaction(tx, {
+      currency: 'USD', sourceType: 'PSP_SETTLEMENT', sourceId: randomUUID(), memo: 'Synthetic CI remittance',
+      entries: [{ accountId: bank.id, side: 'DEBIT', amount: 125n },
+        { accountId: clearing.id, side: 'CREDIT', amount: 125n }],
+    });
+  });
+  await riderPay.settle(ai, riderSettlement);
   expect(await dashboard.get(ri)).toMatchObject({
     recent: [{ missionId, paid: true }],
     earnings: [{ currency: 'USD', total: '125', pending: '0', paid: '125' }, { currency: 'CDF', total: '0' }],

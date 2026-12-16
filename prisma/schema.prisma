@@ -110,6 +110,7 @@ model UserPermission {
   @@map("user_permissions")
 }
 model AccessAudit {
+  actorRole String?
   id String @id @default(uuid())
   actorId String
   targetId String
@@ -117,6 +118,9 @@ model AccessAudit {
   details Json
   createdAt DateTime @default(now())
   @@index([targetId, createdAt])
+  @@index([createdAt,id], map:"audit_timeline_idx")
+  @@index([actorId,createdAt], map:"audit_actor_idx")
+  @@index([action,createdAt], map:"audit_action_idx")
   @@map("access_audit")
 }
 

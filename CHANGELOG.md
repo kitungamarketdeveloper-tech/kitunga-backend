@@ -1,3 +1,8 @@
+# 0.3.0-alpha.49 — Audit et traçabilité
+
+- Journal en lecture seule, filtres, compteurs, détail et rôle enregistré à l’insertion.
+- Protection des champs sensibles et historique des prises en charge, préférences et interventions du support.
+
 # 0.3.0-alpha.48 — Registres et rapports
 
 - Registre filtré, rapport par type, statut et devise, export CSV journalisé, recherche et préférences individuelles.

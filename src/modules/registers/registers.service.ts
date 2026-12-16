@@ -144,6 +144,11 @@ export class RegistersService {
     return this.run(i, async (tx, user, allowed) => {
       if (!allowed.length) throw new ForbiddenException();
       const data = { currency: pref.currency, days: pref.days, pageSize: pref.pageSize };
+      const before = await this.preferences(tx, i.userId);
+      if (before.days === data.days && before.pageSize === data.pageSize && before.currency === data.currency)
+        return before;
+      await tx.accessAudit.create({ data: { actorId: i.userId, targetId: i.userId,
+        action: 'REGISTER_PREFERENCES_UPDATED', details: { before: { ...before }, after: data } } });
       return tx.registerPreference.upsert({
         where: { userId: i.userId }, create: { userId: i.userId, ...data }, update: data, select: projection,
       });

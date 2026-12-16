@@ -1,3 +1,4 @@
+import { publicDetails } from '../audit/audit.policy';
 import { Injectable, ForbiddenException, NotFoundException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import * as argon2 from 'argon2';
@@ -35,7 +36,7 @@ export class UsersService {
     return {items:rows.map(row=>({...row,status:sessionStatus(row,now),...(currentId?{current:row.id===currentId}:{})})),total,page:q.page,limit:q.limit};
   }
   async loginEvents(q:LoginEventQueryDto){const where:Prisma.LoginEventWhereInput={role:q.role,outcome:q.outcome};const [items,total]=await this.db.$transaction([this.db.loginEvent.findMany({where,select:loginSelect,orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(q.page-1)*q.limit,take:q.limit}),this.db.loginEvent.count({where})]);return {items,total,page:q.page,limit:q.limit};}
-  async audit(id:string){await this.get(id);return this.db.accessAudit.findMany({where:{targetId:id},orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});}
+  async audit(id:string){await this.get(id);const events=await this.db.accessAudit.findMany({where:{targetId:id},orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});return events.map(e=>({...e,details:publicDetails(e.action,e.details)}));}
   private async mutate(actorId:string,targetId:string,permission:Permission,reason:string,operation:(tx:Prisma.TransactionClient,target:Prisma.UserGetPayload<{include:{permissions:true}}>,actor:Prisma.UserGetPayload<{include:{permissions:true}}>)=>Promise<{action:string;details:Prisma.InputJsonObject}>){
     return this.db.$transaction(async tx=>{
       await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended('kitunga:access-admin',0))`;

@@ -1,3 +1,4 @@
+import { AuditService } from '../src/modules/audit/audit.service';
 import { RegistersService } from '../src/modules/registers/registers.service';
 import { DashboardService } from '../src/modules/dashboard/dashboard.service';
 import { RiderPayService } from '../src/modules/rider-pay/rider-pay.service';
@@ -918,6 +919,29 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   expect(registerCsv).toContain(orderRef);
   expect(registerCsv).not.toContain(admin.phone);
   expect(await db.accessAudit.count({ where: { actorId: ai.userId, action: 'REGISTER_EXPORTED' } })).toBe(1);
+  const audit = new AuditService(db);
+  await expect(audit.list(actor, page)).rejects.toThrow();
+  await expect(audit.list(a.i, page)).rejects.toThrow();
+  const ackHistory = await audit.list(ai, { ...page, action: 'ALERT_ACKNOWLEDGED', targetId: alertId });
+  expect(ackHistory.summary).toEqual({ total: 1, administrators: 1, categories: 1 });
+  expect(ackHistory.items[0]).toMatchObject({ actorId: winner.userId, actorRole: 'ADMIN',
+    details: { before: 'OPEN', after: 'ACKNOWLEDGED' } });
+  const auditId = ackHistory.items[0].id;
+  expect(await audit.detail(ai, auditId)).toEqual(ackHistory.items[0]);
+  await expect(audit.detail(actor, auditId)).rejects.toThrow();
+  await expect(audit.detail(ai, randomUUID())).rejects.toThrow();
+  const preferencesLog = await audit.list(ai, { ...page, category: 'SETTINGS', actorId: actor.userId, term: 'preferences' });
+  expect(preferencesLog.items).toHaveLength(1);
+  expect(preferencesLog.items[0].details).toEqual({
+    before: { days: 30, pageSize: 20, currency: 'ALL' }, after: { days: 7, pageSize: 1, currency: 'USD' },
+  });
+  const ticketLog = await audit.list(ai, { ...page, targetId: ticket.id });
+  expect(ticketLog.items).toHaveLength(2);
+  expect(JSON.stringify(ticketLog)).not.toContain('privée');
+  await expect(db.accessAudit.update({ where: { id: auditId }, data: { action: 'CHANGED' } }))
+    .rejects.toThrow('Audit history is append-only');
+  await expect(db.accessAudit.delete({ where: { id: auditId } })).rejects.toThrow('Audit history is append-only');
+  expect(await audit.detail(ai, auditId)).toEqual(ackHistory.items[0]);
   // Poll claims do not reissue transfers or select terminal successes.
   const poller=new ReconciliationPoller(db,'mock',payments,disburse);
   expect((await poller.claim()).some(x=>x.subjectId===w2.requestId)).toBe(false);

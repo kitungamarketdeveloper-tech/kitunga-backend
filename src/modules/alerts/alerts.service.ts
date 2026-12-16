@@ -66,7 +66,7 @@ export class AlertsService {
     return this.db.$transaction(async tx => {
       const allowed = await this.scope(tx, i, true);
       const where = { id, source: { in: allowed } };
-      await tx.adminAlert.updateMany({
+      const changed = await tx.adminAlert.updateMany({
         where: { ...where, status: 'OPEN' },
         data: { status: 'ACKNOWLEDGED', acknowledgedAt: new Date(), acknowledgedBy: i.userId },
       });
@@ -74,6 +74,10 @@ export class AlertsService {
       if (!alert) throw new NotFoundException();
       if (alert.status !== 'ACKNOWLEDGED' || alert.acknowledgedBy !== i.userId)
         throw new ConflictException('Alerte clôturée ou déjà prise en charge par un autre agent.');
+      if (changed.count === 1) await tx.accessAudit.create({ data: {
+        actorId: i.userId, targetId: id, action: 'ALERT_ACKNOWLEDGED',
+        details: { before: 'OPEN', after: 'ACKNOWLEDGED' },
+      } });
       return alert;
     });
   }

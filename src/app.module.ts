@@ -1,3 +1,4 @@
+import { AuditModule } from './modules/audit/audit.module';
 import { RegistersModule } from './modules/registers/registers.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
@@ -26,5 +27,5 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from './config/config.module';
 import { AppLogger } from './common/app-logger';
 import { HealthModule } from './modules/health/health.module';
-@Module({ imports: [ConfigModule, HealthModule, AuthModule, UsersModule, CustomersModule, PartnersModule, MediaModule, CatalogModule, InventoryModule, PricingModule,PayoutModule,OrdersModule,LedgerModule,WalletModule,PaymentsModule,EscrowModule,DisbursementsModule,ReconciliationModule,RiderPayModule,DisputesModule,ReviewsModule,SupportModule,NotificationsModule,AlertsModule,DashboardModule,RegistersModule], providers: [AppLogger] })
+@Module({ imports: [ConfigModule, HealthModule, AuthModule, UsersModule, CustomersModule, PartnersModule, MediaModule, CatalogModule, InventoryModule, PricingModule,PayoutModule,OrdersModule,LedgerModule,WalletModule,PaymentsModule,EscrowModule,DisbursementsModule,ReconciliationModule,RiderPayModule,DisputesModule,ReviewsModule,SupportModule,NotificationsModule,AlertsModule,DashboardModule,RegistersModule,AuditModule], providers: [AppLogger] })
 export class AppModule {}

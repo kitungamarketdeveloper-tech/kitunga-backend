@@ -47,8 +47,8 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 44 | Notifications internes | Alpha.45, CI #41 réussie |
 | 45 | Alertes administratives | Alpha.46, CI #42 réussie |
 | 46 | Tableaux de bord Admin, Farmer et Rider | Alpha.47, CI #44 réussie |
-| 47 | Registres, rapports, paramètres et recherche | Alpha.48, validation en cours |
-| 48 | Audit et traçabilité | À faire |
+| 47 | Registres, rapports, paramètres et recherche | Alpha.48, CI #45 réussie |
+| 48 | Audit et traçabilité | Alpha.49, validation en cours |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochaine étape 48 — Audit et traçabilité. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochaine étape 49 — Tests, performances et sécurité. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

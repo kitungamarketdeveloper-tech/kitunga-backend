@@ -1,3 +1,9 @@
+# 0.3.0-alpha.35 — Portefeuilles Farmer et commissions
+
+- Wallet USD/CDF, quatre compartiments comptables, mouvements propres au Farmer, consultations administratives RBAC.
+- Commission fixe et/ou proportionnelle, versionnement et snapshots immuables par commande Farmer à l'initiation future du paiement ; aucun taux préchargé ni crédit artificiel.
+- Correction additive du conflit d'alias OLD dans ledger_seal (CI #30). Tests unitaires et intégration PostgreSQL, nouvelle CI à confirmer.
+
 # 0.3.0-alpha.34 — Ledger comptable à double entrée
 
 - Plan de comptes par devise et périmètre, journal scellé et lignes immuables, références uniques et hash canonique d'idempotence.

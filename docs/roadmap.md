@@ -34,10 +34,11 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 30 | Collecte et livraison, double confirmation, arrivée GPS | Implémenté alpha.31, CI #27 : migrations et 238 tests unitaires OK, 1 test PostgreSQL en échec (ordre de validation des coordonnées), correction alpha.32 validée par CI #28 ; confirmation finale OTP et séquestre ultérieurs |
 | 31 | Tracking GPS, WebSocket, historique et ETA OSRM | Implémenté alpha.32, CI #28 réussie ; OSRM privé à configurer et recette terrain restante |
 | 32 | Confirmation OTP, preuve de livraison et incidents | Implémenté alpha.33, CI #29 réussie ; activation conditionnée au séquestre réel |
-| 33 | Ledger comptable à double entrée, comptes et journal immuable | Implémenté alpha.34, CI à vérifier ; aucun flux financier réel activé |
-| 34–40 | Wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
+| 33 | Ledger comptable à double entrée, comptes et journal immuable | Implémenté alpha.34, CI #30 : migrations et tests unitaires OK, contrepassation PostgreSQL en échec ; correctif alpha.35 à vérifier ; aucun flux financier réel activé |
+| 34 | Portefeuilles Farmer et commissions versionnées | Implémenté alpha.35, CI à vérifier ; gel avant paiement et alimentation réelle aux étapes 35–36 |
+| 35–40 | Paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
 | 41–45 | Litiges, avis, assistance, notifications, alertes | À faire |
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 34 wallets et commissions. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 35 paiements électroniques et webhooks. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

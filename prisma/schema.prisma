@@ -764,6 +764,7 @@ model FarmerOrder {
  preparation OrderPreparation?
  preparationEvents PreparationEvent[]
  missions RiderMission[]
+ commission OrderCommission?
  @@unique([checkoutId,farmerId])
  @@index([farmerId,createdAt])
  @@map("farmer_orders")
@@ -1038,4 +1039,35 @@ model LedgerEntry {
  @@unique([journalId,accountId])
  @@index([accountId,journalId])
  @@map("ledger_entries")
+}
+
+model CommissionRule {
+ id String @id @default(uuid())
+ segment String
+ currency String
+ fixedFee BigInt
+ rateBps Int
+ current Boolean @default(true)
+ createdBy String
+ createdAt DateTime @default(now())
+ retiredAt DateTime?
+ snapshots OrderCommission[]
+ @@index([segment,currency,createdAt])
+ @@map("commission_rules")
+}
+model OrderCommission {
+ orderId String @id
+ order FarmerOrder @relation(fields:[orderId],references:[id],onDelete:Restrict)
+ ruleId String
+ rule CommissionRule @relation(fields:[ruleId],references:[id],onDelete:Restrict)
+ currency String
+ segment String
+ gross BigInt
+ fixedFee BigInt
+ rateBps Int
+ commission BigInt
+ net BigInt
+ createdAt DateTime @default(now())
+ @@index([ruleId])
+ @@map("order_commissions")
 }

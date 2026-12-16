@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { EscrowModule } from '../escrow/escrow.module';
 import { DatabaseModule } from '../../database/database.module';
 import { AuthModule } from '../auth/auth.module';
 import { CustomersModule } from '../customers/customers.module';
@@ -21,5 +22,5 @@ import { CustomerConfirmationController,RiderConfirmationController,AdminInciden
 import { OrdersService } from './orders.service';
 import { CheckoutExpiryService } from './checkout-expiry.service';
 import { CustomerOrdersController,FarmerOrdersController,AdminOrdersController } from './orders.controller';
-@Module({imports:[DatabaseModule,AuthModule,CustomersModule,PartnersModule,InventoryModule],controllers:[CustomerOrdersController,FarmerOrdersController,AdminOrdersController,AdminDeliveryController,CustomerDeliveryController,FarmerPreparationController,AdminPreparationController,AdminMissionsController,RiderMissionsController,FarmerHandoverController,CustomerTrackingController,AdminTrackingController,RiderTrackingController,CustomerConfirmationController,RiderConfirmationController,AdminIncidentController,FarmerIncidentController],providers:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService,TrackingService,RoutingService,TrackingGateway,DeliveryConfirmationService,PermissionsGuard],exports:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService]})
+@Module({imports:[DatabaseModule,AuthModule,CustomersModule,PartnersModule,InventoryModule,EscrowModule],controllers:[CustomerOrdersController,FarmerOrdersController,AdminOrdersController,AdminDeliveryController,CustomerDeliveryController,FarmerPreparationController,AdminPreparationController,AdminMissionsController,RiderMissionsController,FarmerHandoverController,CustomerTrackingController,AdminTrackingController,RiderTrackingController,CustomerConfirmationController,RiderConfirmationController,AdminIncidentController,FarmerIncidentController],providers:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService,TrackingService,RoutingService,TrackingGateway,DeliveryConfirmationService,PermissionsGuard],exports:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService]})
 export class OrdersModule{}

@@ -767,6 +767,7 @@ model FarmerOrder {
  preparationEvents PreparationEvent[]
  missions RiderMission[]
  commission OrderCommission?
+ escrow OrderEscrow?
  @@unique([checkoutId,farmerId])
  @@index([farmerId,createdAt])
  @@map("farmer_orders")
@@ -898,6 +899,7 @@ model RiderMission {
  otpIssues DeliveryOtpIssue[]
  otpAttempts DeliveryOtpAttempt[]
  deliveryProof DeliveryProof?
+ escrow OrderEscrow?
  incidents MissionIncident[]
  @@index([riderId,assignedAt])
  @@index([orderId,assignedAt])
@@ -1024,6 +1026,9 @@ model LedgerJournal {
  reversalOf LedgerJournal? @relation("LedgerReversal",fields:[reversalOfId],references:[id],onDelete:Restrict)
  reversedBy LedgerJournal? @relation("LedgerReversal")
  payment PaymentIntent?
+ escrowAllocation OrderEscrow? @relation("EscrowAllocation")
+ escrowRelease OrderEscrow? @relation("EscrowRelease")
+ escrowDispute OrderEscrow? @relation("EscrowDispute")
  createdAt DateTime @default(now())
  postedAt DateTime?
  entries LedgerEntry[]
@@ -1094,6 +1099,7 @@ model PaymentIntent {
  updatedAt DateTime @updatedAt
  capturedAt DateTime?
  observations PaymentObservation[]
+ escrows OrderEscrow[]
  @@unique([provider,providerReference])
  @@index([state,createdAt])
  @@map("payment_intents")
@@ -1114,4 +1120,29 @@ model PaymentObservation {
  @@unique([source,eventId])
  @@index([paymentId,createdAt])
  @@map("payment_observations")
+}
+
+model OrderEscrow {
+ orderId String @id
+ order FarmerOrder @relation(fields:[orderId],references:[id],onDelete:Restrict)
+ paymentId String
+ payment PaymentIntent @relation(fields:[paymentId],references:[id],onDelete:Restrict)
+ currency String
+ gross BigInt
+ commission BigInt
+ net BigInt
+ deliveryFee BigInt
+ state String @default("HELD")
+ allocationJournalId String? @unique
+ allocationJournal LedgerJournal? @relation("EscrowAllocation",fields:[allocationJournalId],references:[id],onDelete:Restrict)
+ releaseJournalId String? @unique
+ releaseJournal LedgerJournal? @relation("EscrowRelease",fields:[releaseJournalId],references:[id],onDelete:Restrict)
+ disputeJournalId String? @unique
+ disputeJournal LedgerJournal? @relation("EscrowDispute",fields:[disputeJournalId],references:[id],onDelete:Restrict)
+ missionId String? @unique
+ mission RiderMission? @relation(fields:[missionId],references:[id],onDelete:Restrict)
+ allocatedAt DateTime @default(now())
+ settledAt DateTime?
+ @@index([paymentId,state])
+ @@map("order_escrows")
 }

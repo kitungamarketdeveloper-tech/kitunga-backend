@@ -1,6 +1,8 @@
 import { BadRequestException,ConflictException,ForbiddenException,HttpException,Inject,Injectable,NotFoundException,ServiceUnavailableException,UnauthorizedException } from '@nestjs/common';
 import { Prisma,type DeliveryOtpIssue } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { EscrowService } from '../escrow/escrow.service';
+import { LedgerService } from '../ledger/ledger.service';
 import { PrismaService } from '../../database/prisma.service';
 import type { AuthRequest } from '../auth/auth.guard';
 import { AUTH_CONFIG,type AuthConfig } from '../auth/auth.config';
@@ -17,7 +19,7 @@ type Scope='CUSTOMER'|'RIDER'|'FARMER'|'ADMIN';
 const issueView=(r:DeliveryOtpIssue)=>({issueId:r.id,state:r.state,expiresAt:r.expiresAt,sentAt:r.sentAt});
 @Injectable()
 export class DeliveryConfirmationService{
- constructor(private readonly db:PrismaService,@Inject(AUTH_CONFIG) private readonly cfg:AuthConfig,private readonly limits:AuthRateLimit){}
+ constructor(private readonly db:PrismaService,@Inject(AUTH_CONFIG) private readonly cfg:AuthConfig,private readonly limits:AuthRateLimit,private readonly escrow:EscrowService=new EscrowService(db,new LedgerService(db))){}
  private async locked<T>(i:Identity,scope:Scope,fn:(tx:Tx)=>Promise<T>,write=true){
   if(i.role!==scope)throw new ForbiddenException();
   return this.db.$transaction(async tx=>{
@@ -107,6 +109,7 @@ export class DeliveryConfirmationService{
     if(outcome.locked){
      await tx.deliveryOtpIssue.update({where:{id:issue.id},data:{state:'LOCKED',otpHash:null}});
      await tx.missionIncident.create({data:{missionId:id,actorId:i.userId,requestId:randomUUID(),kind:'OTP_LOCKED',reason:'Cinq tentatives OTP incorrectes'}});
+     await this.escrow.holdOtpLockInTransaction(tx,id);
     }
     await tx.accessAudit.create({data:{actorId:i.userId,targetId:id,action:outcome.locked?'DELIVERY_OTP_LOCKED':'DELIVERY_OTP_WRONG',details:{attemptId:attempt.id,remainingAttempts:outcome.remaining}}});
     return {verified:false,status:m.status,remainingAttempts:outcome.remaining,replayed:false};
@@ -118,6 +121,7 @@ export class DeliveryConfirmationService{
    if(changed.count!==1)throw new ConflictException('Occupation Rider incohérente');
    await tx.missionEvent.create({data:{missionId:id,actorId:i.userId,requestId:d.requestId,action:'CONFIRM_DELIVERY',revision:saved.revision}});
    await tx.accessAudit.create({data:{actorId:i.userId,targetId:id,action:'DELIVERY_CONFIRMED',details:{attemptId:attempt.id,orderId:m.orderId}}});
+   await this.escrow.releaseInTransaction(tx,id);
    return {verified:true,status:saved.status,remainingAttempts:Math.max(0,OTP_MAX_ATTEMPTS-wrong),replayed:false};
   });
   return result;

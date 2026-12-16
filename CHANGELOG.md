@@ -1,3 +1,10 @@
+# 0.3.0-alpha.37 — Séquestre par commande
+
+- Allocation atomique du net Farmer sur capture vérifiée, commission et livraison réservées côté client jusqu'à remise.
+- Libération par commande avec preuve OTP, clôture du checkout quand toutes les commandes sont libérées ; fonds Farmer bloqués sur OTP_LOCKED.
+- Contraintes SQL sur journaux exacts, snapshots, preuve, interdiction de contrepassation générique liée au domaine ; registre et reprise de capture existante sans paiement supplémentaire.
+- CI #32 réussie. Nouvelle CI à confirmer, PSP commercial non activé.
+
 # 0.3.0-alpha.36 — Paiements électroniques et webhooks
 
 - Intentions uniques par checkout, consentement au total, gel des commissions, opérateurs actifs, journalisation et contrôle d'accès.

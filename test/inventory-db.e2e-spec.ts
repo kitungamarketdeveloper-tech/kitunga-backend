@@ -1,6 +1,9 @@
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../src/database/prisma.service';
+import { EscrowService } from '../src/modules/escrow/escrow.service';
+import { digest } from '../src/modules/auth/auth.crypto';
+import { otpScope } from '../src/modules/orders/delivery-confirmation.policy';
 import { PaymentService } from '../src/modules/payments/payment.service';
 import { ConfiguredPaymentProvider,type PaymentRequest } from '../src/modules/payments/payment.provider';
 import { webhookSignature,type ProviderResult } from '../src/modules/payments/payment.policy';
@@ -557,7 +560,7 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const events=await Promise.all([payments.webhook('mock',e,signature),payments.webhook('mock',e,signature)]);
   expect(events.map(v=>v.replayed).sort()).toEqual([false,true]);
   expect((await payments.get(a.i,a.x.id)).state).toBe('CAPTURED');
-  expect((await db.checkout.findUniqueOrThrow({where:{id:a.x.id}})).status).toBe('PAYMENT_CAPTURED');
+  expect((await db.checkout.findUniqueOrThrow({where:{id:a.x.id}})).status).toBe('PAID_ESCROW');
   expect(await svc.read(id)).toMatchObject({physical:16,reserved:0});
   expect(await db.ledgerJournal.count({where:{sourceType:'PAYMENT_CAPTURE',sourceId:p.id}})).toBe(1);
   expect((await payments.refresh(a.i,a.x.id)).state).toBe('CAPTURED');
@@ -573,7 +576,75 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   expect(saved.journalId).not.toBeNull();
   expect((await ledger.trialBalance(ai)).currencies.every(v=>v.balanced)).toBe(true);
   expect((await payments.history(ai,p.id,{page:1,limit:20})).items.map(v=>v.disposition)).toEqual(expect.arrayContaining(['MISMATCH','CAPTURED','ALREADY_CAPTURED']));
-  expect(await db.checkout.count({where:{status:'PAID_ESCROW'}})).toBe(0);
+  expect(await db.checkout.count({where:{status:'PAID_ESCROW'}})).toBe(1);
+  const escrow=new EscrowService(db,ledger),orderId=a.x.orders[0].id;
+  expect((await escrow.order(a.i,orderId,'CUSTOMER')).escrow).toMatchObject({state:'HELD',gross:'1000',deliveryFee:'300'});
+  expect((await escrow.order(a.i,orderId,'CUSTOMER')).escrow).not.toHaveProperty('net');
+  await expect(escrow.order(b.i,orderId,'CUSTOMER')).rejects.toThrow();
+  expect(await escrow.recover(ai,a.x.id)).toMatchObject({replayed:true});
+  await expect(escrow.recover(ai,b.x.id)).rejects.toThrow();
+  const allocation=await db.orderEscrow.findUniqueOrThrow({where:{orderId}});
+  expect(allocation).toMatchObject({state:'HELD',net:940n,commission:60n,deliveryFee:300n});
+  await expect(db.orderEscrow.update({where:{orderId},data:{net:1n}})).rejects.toThrow();
+  await expect(db.$transaction(tx=>ledger.reverseInTransaction(tx,allocation.allocationJournalId!,'Prohibited reversal'))).rejects.toThrow();
+  const farmer=await db.user.findUniqueOrThrow({where:{id:farmerId}});
+  const fs=await db.session.create({data:{userId:farmerId,expiresAt:new Date(Date.now()+600000)}});
+  const fi={userId:farmerId,role:'FARMER',phone:farmer.phone,sessionId:fs.id};
+  const wallet=new WalletService(db);
+  expect((await wallet.balances(fi,farmerId,{currency:'USD'})).currencies[0]).toMatchObject({escrow:'940',available:'0'});
+  const prep=new PreparationService(db),ops=new RiderOperationService(db),missions=new MissionsService(db,ops);
+  const rider=await db.user.findFirstOrThrow({where:{role:'RIDER',riderIdentity:{isNot:null}}});
+  const rs=await db.session.create({data:{userId:rider.id,expiresAt:new Date(Date.now()+600000)}});
+  const ri={userId:rider.id,role:'RIDER',phone:rider.phone,sessionId:rs.id};
+  const at=(longitude:number)=>({lastLatitude:-4.3,lastLongitude:longitude,lastAccuracy:10,locationObservedAt:new Date(),locationReceivedAt:new Date()});
+  // CI-only location fixture, not an endpoint or bypass in production.
+  await db.riderOperation.update({where:{userId:rider.id},data:{...at(15.3),available:true,zone:z.code}});
+  async function journey(oid:string){
+   await prep.change(fi,oid,{action:'START',requestId:randomUUID(),expectedRevision:0});
+   await prep.change(fi,oid,{action:'READY',requestId:randomUUID(),expectedRevision:1});
+   const m=await missions.assign(ai,oid,{riderId:rider.id,requestId:randomUUID()});
+   await missions.decision(ri,m.id,{action:'ACCEPT',requestId:randomUUID(),expectedRevision:1});
+   for(const [action,revision] of [['START_PICKUP',2],['ARRIVE_PICKUP',3],['ACK_PICKUP',4]] as const)await missions.journey(ri,m.id,{action,requestId:randomUUID(),expectedRevision:revision});
+   await missions.farmerJourney(fi,oid,{missionId:m.id,requestId:randomUUID(),expectedRevision:5});
+   await missions.journey(ri,m.id,{action:'START_DELIVERY',requestId:randomUUID(),expectedRevision:6});
+   await db.riderOperation.update({where:{userId:rider.id},data:at(15.4)});
+   await missions.journey(ri,m.id,{action:'ARRIVE_DELIVERY',requestId:randomUUID(),expectedRevision:7});
+   return m.id;
+  }
+  const missionId=await journey(orderId);
+  await expect(db.$transaction(tx=>escrow.releaseInTransaction(tx,missionId))).rejects.toThrow();
+  const confirmation=new DeliveryConfirmationService(db,{jwtSecret:'ci-only',pepper:'ci-only',sms:'mock'},rate,escrow);
+  // SMS delivery simulated by the mock; the known code is set only in this
+  // disposable DB test by creating the issuance through its guarded states.
+  async function issue(mid:string){
+   const issueId=randomUUID();
+   await db.deliveryOtpIssue.create({data:{id:issueId,missionId:mid,actorId:rider.id,requestId:randomUUID(),state:'SENDING',otpHash:digest('ci-only',otpScope(mid,issueId),'0123'),expiresAt:new Date(Date.now()+300000)}});
+   await db.deliveryOtpIssue.update({where:{id:issueId},data:{state:'SENT',sentAt:new Date()}});
+   return issueId;
+  }
+  const issueId=await issue(missionId),command={requestId:randomUUID(),issueId,expectedRevision:8,code:'0123'};
+  const verified=await Promise.all([confirmation.verify(ri,missionId,command),confirmation.verify(ri,missionId,command)]);
+  expect(verified.every(v=>v.verified)).toBe(true);
+  expect(verified.map(v=>v.replayed).sort()).toEqual([false,true]);
+  expect((await db.checkout.findUniqueOrThrow({where:{id:a.x.id}})).status).toBe('COMPLETED');
+  expect((await db.orderEscrow.findUniqueOrThrow({where:{orderId}})).state).toBe('RELEASED');
+  expect((await wallet.balances(fi,farmerId,{currency:'USD'})).currencies[0]).toMatchObject({escrow:'0',available:'940'});
+  expect(await db.ledgerJournal.count({where:{sourceType:'ESCROW_RELEASE',sourceId:orderId}})).toBe(1);
+  expect((await db.riderOperation.findUniqueOrThrow({where:{userId:rider.id}})).currentMissionId).toBeNull();
+  const c=await checkout(),cp=await payments.start(c.i,c.x.id,c.d);
+  provider.outcomes.set(cp.id,{...success,paymentId:cp.id,providerReference:'mock-'+cp.id});
+  await payments.refresh(c.i,c.x.id);
+  const oid=c.x.orders[0].id;
+  await db.riderOperation.update({where:{userId:rider.id},data:{...at(15.3),available:true}});
+  const mid=await journey(oid),wrongIssue=await issue(mid);
+  for(let n=0;n<5;n++)expect((await confirmation.verify(ri,mid,{requestId:randomUUID(),issueId:wrongIssue,expectedRevision:8,code:'9999'})).remainingAttempts).toBe(4-n);
+  expect((await db.orderEscrow.findUniqueOrThrow({where:{orderId:oid}})).state).toBe('DISPUTED');
+  expect((await wallet.balances(fi,farmerId,{currency:'USD'})).currencies[0]).toMatchObject({escrow:'0',available:'940',disputed:'940'});
+  expect((await db.checkout.findUniqueOrThrow({where:{id:c.x.id}})).status).toBe('PAID_ESCROW');
+  await expect(confirmation.verify(ri,mid,{requestId:randomUUID(),issueId:wrongIssue,expectedRevision:8,code:'0123'})).rejects.toThrow();
+  await expect(db.$transaction(tx=>escrow.releaseInTransaction(tx,mid))).rejects.toThrow();
+  expect(await db.ledgerJournal.count({where:{sourceType:'DISPUTE_HOLD',sourceId:oid}})).toBe(1);
+  expect((await ledger.trialBalance(ai)).currencies.every(v=>v.balanced)).toBe(true);
  },40000);
  it('masks products after KYC revision changes but allows releasing existing reservations',async()=>{
   const id=await product(10),ref=randomUUID();await svc.reserve(id,ref,2,future());

@@ -7,6 +7,7 @@ import { digest } from '../auth/auth.crypto';
 import { AuthRateLimit } from '../auth/rate-limit.service';
 import type { AuthRequest } from '../auth/auth.guard';
 import { can } from '../roles/permissions';
+import { EscrowService } from '../escrow/escrow.service';
 import { LedgerService } from '../ledger/ledger.service';
 import { CommissionService } from '../wallet/commission.service';
 import { InventoryService } from '../inventory/inventory.service';
@@ -16,10 +17,10 @@ import type { PaymentStartDto,PaymentQuery,PaymentWebhookDto } from './payment.d
 type Tx=Prisma.TransactionClient;
 type Identity=AuthRequest['identity'];
 const view=(p:PaymentIntent,admin=false)=>({id:p.id,checkoutId:p.checkoutId,operatorCode:p.operatorCode,currency:p.currency,amount:p.amount.toString(),state:p.state,createdAt:p.createdAt,updatedAt:p.updatedAt,capturedAt:p.capturedAt,
- ...(admin?{provider:p.provider,providerReference:p.providerReference,journalId:p.journalId}:{}),requiresReview:p.state==='CAPTURED_REVIEW'||p.state==='UNKNOWN',logisticsEnabled:false});
+ ...(admin?{provider:p.provider,providerReference:p.providerReference,journalId:p.journalId}:{}),requiresReview:p.state==='CAPTURED_REVIEW'||p.state==='UNKNOWN',logisticsEnabled:p.state==='CAPTURED'});
 @Injectable()
 export class PaymentService{
- constructor(private readonly db:PrismaService,private readonly ledger:LedgerService,private readonly commissions:CommissionService,private readonly inventory:InventoryService,private readonly provider:PaymentProvider,@Inject(AUTH_CONFIG) private readonly cfg:AuthConfig,private readonly rate:AuthRateLimit){}
+ constructor(private readonly db:PrismaService,private readonly ledger:LedgerService,private readonly commissions:CommissionService,private readonly inventory:InventoryService,private readonly provider:PaymentProvider,@Inject(AUTH_CONFIG) private readonly cfg:AuthConfig,private readonly rate:AuthRateLimit,private readonly escrow:EscrowService=new EscrowService(db,ledger)){}
  private enabled(){if(!this.provider.enabled)throw new ServiceUnavailableException('Prestataire de paiement désactivé');}
  private async principal(tx:Tx,i:Identity,admin:boolean,write=false){
   if(i.role!==(admin?'ADMIN':'CUSTOMER'))throw new ForbiddenException();
@@ -148,6 +149,7 @@ export class PaymentService{
    }
    await tx.paymentObservation.create({data:{paymentId:id,source,eventId,eventHash,providerState:result.state,providerReference:ref,observedCurrency:typeof result.currency==='string'&&result.currency.length<=8?result.currency:null,observedAmount:amount,disposition}});
    await tx.accessAudit.create({data:{actorId:i?.userId??'SYSTEM',targetId:id,action:'PAYMENT_'+disposition,details:{source,eventId,checkoutId:p.checkoutId}}});
+   if(disposition==='CAPTURED')await this.escrow.allocateInTransaction(tx,p.checkoutId);
    return {...view(saved,admin),replayed:false};
   });
  }

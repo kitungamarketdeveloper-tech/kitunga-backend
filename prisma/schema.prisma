@@ -1361,3 +1361,30 @@ model DisputeDecision {
  createdAt DateTime @default(now())
  @@map("dispute_decisions")
 }
+
+model VerifiedReview {
+ id String @id @default(uuid())
+ orderId String
+ customerId String
+ targetKind String
+ targetId String
+ rating Int
+ comment String
+ hidden Boolean @default(false)
+ createdAt DateTime @default(now())
+ moderation ReviewModeration[]
+ @@unique([orderId,targetKind,targetId])
+ @@index([targetKind,targetId,hidden,createdAt])
+ @@map("verified_reviews")
+}
+model ReviewModeration {
+ id String @id @default(uuid())
+ reviewId String
+ review VerifiedReview @relation(fields:[reviewId],references:[id],onDelete:Restrict)
+ actorId String
+ hidden Boolean
+ reason String
+ createdAt DateTime @default(now())
+ @@index([reviewId,createdAt])
+ @@map("review_moderations")
+}

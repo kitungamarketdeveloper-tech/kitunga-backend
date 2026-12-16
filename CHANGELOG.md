@@ -1,3 +1,8 @@
+# 0.3.0-alpha.43 — Avis vérifiés
+
+- Avis produit et Farmer par commande livrée, agrégats publics et modération motivée.
+- CI #38 réussie ; CI de cette version à vérifier.
+
 # 0.3.0-alpha.42 — Litiges
 
 - Dossiers, échanges, gel de libération et décisions à double contrôle. Remboursements de fonds alloués non exécutables à ce stade.

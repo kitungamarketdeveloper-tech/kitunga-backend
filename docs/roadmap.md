@@ -47,3 +47,5 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
 Prochain travail : 41 litiges. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+
+Étapes 41–42 : dossiers de litiges (alpha.42, CI #38 réussie, exécution financière incomplète) ; avis vérifiés (alpha.43, CI à vérifier). Prochaine étape : support.

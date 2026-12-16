@@ -1,3 +1,8 @@
+# 0.3.0-alpha.44 — Assistance
+
+- Tickets privés Market, Farmer et Rider, file de traitement des agents et historique des échanges.
+- Contrôle des accès, des transitions et des écritures concurrentes. CI #39 réussie pour alpha.43.
+
 # 0.3.0-alpha.43 — Avis vérifiés
 
 - Avis produit et Farmer par commande livrée, agrégats publics et modération motivée.

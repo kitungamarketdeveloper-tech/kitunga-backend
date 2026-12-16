@@ -42,10 +42,10 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 38 | Rapprochement PSP, relevés normalisés, contrôles et interrogations périodiques | Implémenté alpha.39, CI #35 échec du scellement ; correctif alpha.40 à vérifier ; connecteur de relevés commercial et rapprochement bancaire restant |
 | 39 | Forfaits Rider et acquisition comptable | Implémenté alpha.40, CI à vérifier |
 | 40 | Règlement Rider documenté | Implémenté alpha.41, CI à vérifier |
-| 41–45 | Litiges, avis, assistance, notifications, alertes | À faire |
+| 41–42 | Litiges et avis vérifiés | CI #38 et #39 réussies. Exécution financière des litiges incomplète |
+| 43 | Tickets d’assistance | Alpha.44, validation en cours |
+| 44–45 | Notifications et alertes | À faire |
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 41 litiges. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
-
-Étapes 41–42 : dossiers de litiges (alpha.42, CI #38 réussie, exécution financière incomplète) ; avis vérifiés (alpha.43, CI à vérifier). Prochaine étape : support.
+Prochaine étape 44 — Notifications. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

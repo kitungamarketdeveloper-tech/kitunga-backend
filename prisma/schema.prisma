@@ -1388,3 +1388,31 @@ model ReviewModeration {
  @@index([reviewId,createdAt])
  @@map("review_moderations")
 }
+
+model SupportTicket {
+  id String @id @default(uuid())
+  ownerId String
+  category String
+  subject String
+  status String @default("OPEN")
+  version Int @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events SupportEvent[]
+  @@index([ownerId,updatedAt,id], map:"support_owner_idx")
+  @@index([status,updatedAt,id], map:"support_queue_idx")
+  @@map("support_tickets")
+}
+
+model SupportEvent {
+  ticketId String
+  ticket SupportTicket @relation(fields:[ticketId],references:[id],onDelete:Restrict)
+  version Int
+  actorId String
+  staff Boolean
+  action String
+  body String
+  createdAt DateTime @default(now())
+  @@id([ticketId,version])
+  @@map("support_events")
+}

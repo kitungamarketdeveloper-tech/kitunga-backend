@@ -72,7 +72,7 @@ export class InventoryService {
  }
  settle(reference:string,action:'RELEASE'|'CONSUME'|'EXPIRE'){return this.transaction(tx=>this.settleInTransaction(tx,reference,action));}
  async expireBatch(){
-  const rows=await this.db.stockReservation.findMany({where:{status:'ACTIVE',expiresAt:{lte:new Date()}},orderBy:[{expiresAt:'asc'},{id:'asc'}],take:100,select:{reference:true}});
+  const rows=await this.db.stockReservation.findMany({where:{status:'ACTIVE',expiresAt:{lte:new Date()},checkoutHold:{is:null}},orderBy:[{expiresAt:'asc'},{id:'asc'}],take:100,select:{reference:true}});
   let expired=0;
   for(const r of rows){try{await this.settle(r.reference,'EXPIRE');expired++;}catch(e){if(!(e instanceof ConflictException))console.error('Stock reservation expiry failed');}}
   return expired;

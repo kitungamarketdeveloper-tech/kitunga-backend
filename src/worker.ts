@@ -3,6 +3,7 @@ import { Worker } from 'bullmq';
 import { PrismaService } from './database/prisma.service';
 import { StorageService } from './modules/media/storage.service';
 import { MediaCleanupService } from './modules/media/media-cleanup.service';
+import { CheckoutExpiryService } from './modules/orders/checkout-expiry.service';
 import { InventoryService } from './modules/inventory/inventory.service';
 import { validateEnvironment } from './config/environment';
 // Infrastructure probe only. Business queues will be introduced with their modules.
@@ -25,6 +26,7 @@ async function main() {
   worker.on('error', () => console.error('Worker connection error'));
   const db = new PrismaService();
   const inventory = new InventoryService(db);
+  const checkoutExpiry=new CheckoutExpiryService(db,inventory);
   const storage=new StorageService(),media=new MediaCleanupService(db,storage);
   let mediaRunning:Promise<void>|undefined;
   const sweepMedia=()=>{if(mediaRunning)return;mediaRunning=media.sweep().then(()=>undefined).catch(()=>console.error('Media sweep failed')).finally(()=>{mediaRunning=undefined;});};
@@ -32,7 +34,7 @@ async function main() {
   let running: Promise<void> | undefined;
   const sweep = () => {
     if (running) return;
-    running = inventory.expireBatch().then(() => undefined).catch(() => { console.error('Stock expiry sweep failed'); }).finally(() => { running = undefined; });
+    running = checkoutExpiry.expireBatch().then(()=>inventory.expireBatch()).then(() => undefined).catch(() => { console.error('Stock expiry sweep failed'); }).finally(() => { running = undefined; });
   };
   const timer = setInterval(sweep, 60_000);
   sweep();

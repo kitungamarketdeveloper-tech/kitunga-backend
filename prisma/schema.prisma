@@ -39,6 +39,7 @@ model User {
   partnerProfiles PartnerProfile[]
   media Media[]
   products Product[]
+  farmerOrders FarmerOrder[]
   permissions UserPermission[]
   superAdmin Boolean @default(false)
   updatedAt DateTime @updatedAt
@@ -137,6 +138,7 @@ model CustomerProfile {
   addresses CustomerAddress[]
   favorites CustomerFavorite[]
   carts ShoppingCart[]
+  checkouts Checkout[]
   pricingApproval BusinessPricingApproval?
   @@map("customer_profiles")
 }
@@ -274,6 +276,7 @@ model Product {
  prices PriceVersion[]
  favorites CustomerFavorite[]
  cartLines CartLine[]
+ orderLines OrderLine[]
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  @@index([farmerId,createdAt])
@@ -329,6 +332,7 @@ model StockReservation {
  status String @default("ACTIVE")
  expiresAt DateTime
  settledAt DateTime?
+ checkoutHold CheckoutHold?
  createdAt DateTime @default(now())
  @@index([status,expiresAt])
  @@index([productId,status])
@@ -349,6 +353,7 @@ model PriceVersion {
  createdAt DateTime @default(now())
  retiredAt DateTime?
  cartLines CartLine[]
+ orderLines OrderLine[]
  @@index([productId,createdAt])
  @@map("price_versions")
 }
@@ -688,6 +693,7 @@ model ShoppingCart {
  currency String
  revision Int @default(0)
  lines CartLine[]
+ checkouts Checkout[]
  createdAt DateTime @default(now())
  updatedAt DateTime @updatedAt
  @@unique([customerId,segment,currency])
@@ -710,4 +716,77 @@ model CartLine {
  @@index([productId])
  @@index([priceId])
  @@map("cart_lines")
+}
+
+model Checkout {
+ id String @id @default(uuid())
+ reference String @unique
+ customerId String
+ customer CustomerProfile @relation(fields:[customerId],references:[userId],onDelete:Restrict)
+ cartId String
+ cart ShoppingCart @relation(fields:[cartId],references:[id],onDelete:Restrict)
+ cartRevision Int
+ requestId String
+ segment String
+ currency String
+ addressId String
+ deliverySnapshot Json
+ subtotal BigInt
+ deliveryFee BigInt?
+ totalAmount BigInt?
+ status String @default("AWAITING_DELIVERY_QUOTE")
+ expiresAt DateTime
+ closedAt DateTime?
+ createdAt DateTime @default(now())
+ orders FarmerOrder[]
+ holds CheckoutHold[]
+ @@unique([customerId,requestId])
+ @@index([customerId,createdAt])
+ @@index([status,expiresAt])
+ @@map("checkouts")
+}
+model FarmerOrder {
+ id String @id @default(uuid())
+ reference String @unique
+ checkoutId String
+ checkout Checkout @relation(fields:[checkoutId],references:[id],onDelete:Restrict)
+ farmerId String
+ farmer User @relation(fields:[farmerId],references:[id],onDelete:Restrict)
+ pickupSnapshot Json
+ subtotal BigInt
+ createdAt DateTime @default(now())
+ lines OrderLine[]
+ @@unique([checkoutId,farmerId])
+ @@index([farmerId,createdAt])
+ @@map("farmer_orders")
+}
+model OrderLine {
+ id String @id @default(uuid())
+ orderId String
+ order FarmerOrder @relation(fields:[orderId],references:[id],onDelete:Restrict)
+ productId String
+ product Product @relation(fields:[productId],references:[id],onDelete:Restrict)
+ priceId String
+ price PriceVersion @relation(fields:[priceId],references:[id],onDelete:Restrict)
+ productSnapshot Json
+ saleUnit String
+ stockUnit String
+ stockPerSale Int
+ quantity Int
+ stockQuantity Int
+ tierMinQuantity Int
+ unitAmount BigInt
+ totalAmount BigInt
+ @@unique([orderId,priceId])
+ @@index([productId])
+ @@index([priceId])
+ @@map("order_lines")
+}
+model CheckoutHold {
+ checkoutId String
+ checkout Checkout @relation(fields:[checkoutId],references:[id],onDelete:Restrict)
+ reservationId String @unique
+ reservation StockReservation @relation(fields:[reservationId],references:[id],onDelete:Restrict)
+ @@id([checkoutId,reservationId])
+ @@map("checkout_holds")
 }

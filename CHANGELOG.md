@@ -1,3 +1,9 @@
+# 0.3.0-alpha.26 — Checkout et commandes
+
+- Checkout idempotent par client, révision panier et adresse, références KTC/KT, commandes séparées par Farmer et snapshots immuables.
+- Réservation de stock atomique, annulation et expiration groupées, lecture privée Market/Farmer/Admin ; paiement et préparation désactivés tant que les frais et le PSP ne sont pas disponibles.
+- Tests unitaires et PostgreSQL ; CI #21 précédente réussie, nouvelle CI à vérifier.
+
 # 0.3.0-alpha.25 — Panier Market
 
 - Panier persistant par client/segment/devise, conditionnements distincts, quantités absolues, révision optimiste et regroupement Farmer.

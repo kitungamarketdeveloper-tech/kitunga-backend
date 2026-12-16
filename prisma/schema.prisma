@@ -757,6 +757,8 @@ model FarmerOrder {
  subtotal BigInt
  createdAt DateTime @default(now())
  lines OrderLine[]
+ preparation OrderPreparation?
+ preparationEvents PreparationEvent[]
  @@unique([checkoutId,farmerId])
  @@index([farmerId,createdAt])
  @@map("farmer_orders")
@@ -834,4 +836,33 @@ model DeliveryQuote {
  legs Json
  createdAt DateTime @default(now())
  @@map("delivery_quotes")
+}
+
+model OrderPreparation {
+ orderId String @id
+ order FarmerOrder @relation(fields:[orderId],references:[id],onDelete:Restrict)
+ status String
+ revision Int
+ reason String?
+ startedAt DateTime?
+ readyAt DateTime?
+ updatedAt DateTime @updatedAt
+ @@index([status,updatedAt])
+ @@map("order_preparations")
+}
+model PreparationEvent {
+ id String @id @default(uuid())
+ orderId String
+ order FarmerOrder @relation(fields:[orderId],references:[id],onDelete:Restrict)
+ requestId String
+ actorId String
+ action String
+ previousStatus String
+ nextStatus String
+ revision Int
+ reason String?
+ createdAt DateTime @default(now())
+ @@unique([orderId,requestId])
+ @@unique([orderId,revision])
+ @@map("preparation_events")
 }

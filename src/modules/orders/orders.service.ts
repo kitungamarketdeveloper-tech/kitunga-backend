@@ -11,21 +11,23 @@ import { MAX_QUANTITY } from '../pricing/pricing.policy';
 import { can } from '../roles/permissions';
 import { CheckoutExpiryService } from './checkout-expiry.service';
 import { OPEN_CHECKOUT_STATES,CHECKOUT_TTL_MS,checkoutStatus,humanReference,sameCheckoutRequest,sumAmounts } from './checkout.policy';
+import { preparationView } from './preparation.policy';
+import type { FarmerOrderQueryDto } from './preparation.dto';
 import type { CheckoutDto,OrderQueryDto } from './checkout.dto';
 type Tx=Prisma.TransactionClient;
 type Identity=AuthRequest['identity'];
-const include={orders:{orderBy:{reference:'asc'},include:{lines:{orderBy:{id:'asc'}}}}} satisfies Prisma.CheckoutInclude;
+const include={orders:{orderBy:{reference:'asc'},include:{preparation:true,lines:{orderBy:{id:'asc'}}}}} satisfies Prisma.CheckoutInclude;
 type Batch=Prisma.CheckoutGetPayload<{include:typeof include}>;
 type Order=Batch['orders'][number];
 function lineView(l:Order['lines'][number]){return {...l,unitAmount:l.unitAmount.toString(),totalAmount:l.totalAmount.toString()};}
-function orderView(o:Order,role:string){
- const {pickupSnapshot,...rest}=o;
+function orderView(o:Order,role:string,paymentStatus:string){
+ const {pickupSnapshot,preparation,...rest}=o;
  const farmName=pickupSnapshot&&typeof pickupSnapshot==='object'&&!Array.isArray(pickupSnapshot)?pickupSnapshot.farmName??null:null;
- return {...rest,farmName,...(role==='CUSTOMER'?{}:{pickupSnapshot}),subtotal:o.subtotal.toString(),lines:o.lines.map(lineView)};
+ return {...rest,farmName,...(role==='CUSTOMER'?{}:{pickupSnapshot}),subtotal:o.subtotal.toString(),lines:o.lines.map(lineView),preparation:preparationView(paymentStatus,preparation,role!=='CUSTOMER')};
 }
 function batchView(b:Batch,role:string){
  const {orders,subtotal,deliveryFee,totalAmount,requestId,cartId,cartRevision,...rest}=b;
- return {...rest,status:checkoutStatus(b,new Date()),subtotal:subtotal.toString(),deliveryFee:deliveryFee?.toString()??null,totalAmount:totalAmount?.toString()??null,paymentEnabled:false,orders:orders.map(o=>orderView(o,role))};
+ return {...rest,status:checkoutStatus(b,new Date()),subtotal:subtotal.toString(),deliveryFee:deliveryFee?.toString()??null,totalAmount:totalAmount?.toString()??null,paymentEnabled:false,orders:orders.map(o=>orderView(o,role,b.status))};
 }
 @Injectable()
 export class OrdersService{
@@ -99,19 +101,21 @@ export class OrdersService{
    const b=await tx.checkout.findFirst({where:{id,...(role==='CUSTOMER'?{customerId:i.userId}:{})},include});if(!b)throw new NotFoundException();return batchView(b,role);
   });
  }
- async farmerList(i:Identity,q:OrderQueryDto){
+ async farmerList(i:Identity,q:FarmerOrderQueryDto){
   return this.db.$transaction(async tx=>{
    await this.principal(tx,i,'FARMER');
-   const where:Prisma.FarmerOrderWhereInput={farmerId:i.userId,checkout:{status:q.status},...(q.reference?{reference:{contains:q.reference,mode:'insensitive'}}:{})};
-   const [rows,total]=await Promise.all([tx.farmerOrder.findMany({where,include:{lines:{orderBy:{id:'asc'}},checkout:{select:{status:true,expiresAt:true,currency:true,segment:true}}},orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(q.page-1)*q.limit,take:q.limit}),tx.farmerOrder.count({where})]);
-   return {items:rows.map(({checkout,...o})=>({...orderView(o,'FARMER'),...checkout,status:checkoutStatus(checkout,new Date()),preparationAllowed:false})),total,page:q.page,limit:q.limit};
+   const prep=q.preparationStatus;
+   const preparationFilter:Prisma.FarmerOrderWhereInput=!prep?{}:prep==='WAITING_PAYMENT'?{preparation:{is:null},checkout:{status:{not:'PAID_ESCROW'}}}:prep==='PENDING'?{preparation:{is:null},checkout:{status:'PAID_ESCROW'}}:{preparation:{is:{status:prep}}};
+   const where:Prisma.FarmerOrderWhereInput={farmerId:i.userId,AND:[{checkout:{status:q.status}},preparationFilter],...(q.reference?{reference:{contains:q.reference,mode:'insensitive'}}:{})};
+   const [rows,total]=await Promise.all([tx.farmerOrder.findMany({where,include:{preparation:true,lines:{orderBy:{id:'asc'}},checkout:{select:{status:true,expiresAt:true,currency:true,segment:true}}},orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(q.page-1)*q.limit,take:q.limit}),tx.farmerOrder.count({where})]);
+   return {items:rows.map(({checkout,...o})=>({...orderView(o,'FARMER',checkout.status),...checkout,status:checkoutStatus(checkout,new Date()),preparationAllowed:preparationView(checkout.status,o.preparation,true).preparationAllowed})),total,page:q.page,limit:q.limit};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
  }
  async farmerDetail(i:Identity,id:string){
   return this.db.$transaction(async tx=>{
    await this.principal(tx,i,'FARMER');
-   const row=await tx.farmerOrder.findFirst({where:{id,farmerId:i.userId},include:{lines:{orderBy:{id:'asc'}},checkout:{select:{status:true,expiresAt:true,currency:true,segment:true}}}});if(!row)throw new NotFoundException();
-   const {checkout,...o}=row;return {...orderView(o,'FARMER'),...checkout,status:checkoutStatus(checkout,new Date()),preparationAllowed:false};
+   const row=await tx.farmerOrder.findFirst({where:{id,farmerId:i.userId},include:{preparation:true,lines:{orderBy:{id:'asc'}},checkout:{select:{status:true,expiresAt:true,currency:true,segment:true}}}});if(!row)throw new NotFoundException();
+   const {checkout,...o}=row;return {...orderView(o,'FARMER',checkout.status),...checkout,status:checkoutStatus(checkout,new Date()),preparationAllowed:preparationView(checkout.status,o.preparation,true).preparationAllowed};
   });
  }
 }

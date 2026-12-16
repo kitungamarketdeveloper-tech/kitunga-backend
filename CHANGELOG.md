@@ -1,3 +1,9 @@
+# 0.3.0-alpha.29 — Préparation Farmer
+
+- Statuts de préparation individuels, commandes à préparer, blocage motivé et reprise administrative ; historique append-only, révisions et rejeu idempotent.
+- Double verrou de sécurité service/PostgreSQL : préparation et affectation conditionnées à PAID_ESCROW ; aucun paiement artificiel ni transition financière ajoutée.
+- Tests de politique et refus sur PostgreSQL, validation positive de bout en bout dépendante du futur module financier. CI #24 réussie ; nouvelle CI à confirmer.
+
 # 0.3.0-alpha.28 — Zones et frais de livraison
 
 - Zones polygonales PostGIS administrables, priorité et révision, grilles versionnées par trajet/segment/devise, frais fixes et géodésiques avec bornes.

@@ -2,6 +2,7 @@ import { Body,Controller,Get,Header,Param,ParseUUIDPipe,Post,Query,Req,UseGuards
 import { ApiBearerAuth,ApiTags } from '@nestjs/swagger';
 import { AuthGuard,type AuthRequest } from '../auth/auth.guard';
 import { PermissionsGuard,RequirePermission } from '../roles/permissions.guard';
+import { FarmerOrderQueryDto } from './preparation.dto';
 import { OrderGeographyService } from './order-geography.service';
 import { OrdersService } from './orders.service';
 import { CheckoutDto,OrderQueryDto } from './checkout.dto';
@@ -17,7 +18,7 @@ export class CustomerOrdersController{
 @ApiTags('Commandes Farmer') @ApiBearerAuth() @UseGuards(AuthGuard) @Controller('farmers/me/orders')
 export class FarmerOrdersController{
  constructor(private readonly svc:OrdersService){}
- @Get() @Header('Cache-Control','private, no-store') list(@Req() r:AuthRequest,@Query() q:OrderQueryDto){return this.svc.farmerList(r.identity,q);}
+ @Get() @Header('Cache-Control','private, no-store') list(@Req() r:AuthRequest,@Query() q:FarmerOrderQueryDto){return this.svc.farmerList(r.identity,q);}
  @Get(':id') @Header('Cache-Control','private, no-store') detail(@Req() r:AuthRequest,@Param('id',ParseUUIDPipe) id:string){return this.svc.farmerDetail(r.identity,id);}
 }
 @ApiTags('Commandes Admin') @ApiBearerAuth() @UseGuards(AuthGuard,PermissionsGuard) @RequirePermission('orders.read') @Controller('admin/orders')

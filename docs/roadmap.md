@@ -28,11 +28,12 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 24 | Panier persistant, contexte, révision et devis | Implémenté alpha.25, CI #21 réussie |
 | 25 | Checkout et commandes multiproducteurs | Implémenté alpha.26, CI #22 réussie ; frais, paiement et orchestration logistique ultérieurs |
 | 26 | Géolocalisation, lieux de collecte et livraison, distances PostGIS | Implémenté alpha.27, CI #23 réussie ; itinéraires routiers et ETA ultérieurs |
-| 27 | Zones et frais de livraison | Implémenté alpha.28, CI à vérifier ; prix géodésique provisoire, paiement désactivé |
-| 28–32 | Préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
+| 27 | Zones et frais de livraison | Implémenté alpha.28, CI #24 réussie ; prix géodésique provisoire, paiement désactivé |
+| 28 | Préparation Farmer, incidents et historique | Implémenté alpha.29, CI à vérifier ; activation conditionnée au séquestre réel (étapes 33–36) |
+| 29–32 | Affectation, livraison, tracking/ETA, OTP/incidents | À faire |
 | 33–40 | Ledger, wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
 | 41–45 | Litiges, avis, assistance, notifications, alertes | À faire |
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 28 préparation des commandes Farmer. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 29 affectation des missions Rider. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

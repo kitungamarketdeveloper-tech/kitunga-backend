@@ -1,0 +1,20 @@
+# Préparation Farmer — alpha.29
+
+Chaque FarmerOrder conserve un snapshot immuable ; l'état opérationnel est séparé dans order_preparations, l'historique append-only dans preparation_events. Les autres commandes du même checkout restent indépendantes. WAITING_PAYMENT est un état calculé pour une commande sans préparation et checkout non PAID_ESCROW (y compris annulé/expiré ; afficher le statut financier séparément). PENDING est calculé pour une commande PAID_ESCROW sans première action. PREPARING, READY, BLOCKED sont persistés. Les fonds ne sont jamais modifiés par ce module.
+
+## Parcours
+- START : PENDING -> PREPARING, Farmer propriétaire.
+- READY : PREPARING -> READY, Farmer confirme l'ensemble des marchandises. Pas de préparation partielle ni modification de quantité.
+- REPORT_ISSUE : PENDING/PREPARING/READY -> BLOCKED, Farmer, motif obligatoire (5–500 caractères, éviter données privées non nécessaires). Le signalement ne rembourse pas, ne libère pas le stock et ne crée pas un litige financier.
+- RESUME : BLOCKED -> PREPARING, Admin habilité avec motif ; nouvelle confirmation READY nécessaire. Les incidents après affectation/collecte seront traités par les prochaines étapes, qui devront empêcher les transitions incompatibles avec une mission active.
+
+Toutes les écritures exigent checkout.status=PAID_ESCROW, rôle/session actif, verrou global et session. Le déclencheur PostgreSQL protège aussi les insertions/mises à jour directes. Alpha.29 n'ajoute pas PAID_ESCROW aux états autorisés du checkout et ne simule aucun paiement en production ; les étapes financières devront créer ce statut uniquement après confirmation vérifiée et persistance du séquestre, dans la transaction prévue. Avant cela, toutes les mutations de préparation échouent, volontairement. Aucun endpoint d'activation manuelle. Le futur module de missions devra vérifier PAID_ESCROW, READY, l'absence de mission concurrente et la conformité Rider dans sa transaction, pas seulement un booléen de présentation.
+
+## API /api/v1
+GET /farmers/me/orders et /:id : objet preparation (status,revision,startedAt,readyAt,updatedAt,preparationAllowed,assignmentAllowed,reason) ; filtre facultatif preparationStatus WAITING_PAYMENT/PENDING/PREPARING/READY/BLOCKED. PENDING représente la file à préparer. Le statut financier du checkout reste séparé ; preparationAllowed ne signifie pas que le client a payé si false. GET /customers/me/orders et /admin/orders incluent la préparation par Farmer ; le client ne voit pas le motif interne. Aucun accès à l'adresse de livraison client pour Farmer.
+
+GET /farmers/me/orders/:id/preparation : état courant et 100 derniers événements (ordre décroissant de révision). POST même chemin {action:START|READY|REPORT_ISSUE,requestId:UUID,expectedRevision:int,reason?:string}. Motif uniquement pour REPORT_ISSUE. GET /admin/farmer-orders/:id/preparation (orders.read, MFA) ; POST /admin/farmer-orders/:id/preparation/resume {requestId,expectedRevision,reason} (orders.preparation.manage, MFA). Les IDs ici sont ceux des FarmerOrder, pas Checkout. Les propriétaires et sessions sont revérifiés. Cache privé no-store.
+
+Révision 0 si aucune action ; chaque transition incrémente de 1. Un rejeu du même requestId, acteur, action, motif normalisé et révision attendue renvoie l'état courant et eventRevision original, replayed=true, sans nouvelle écriture. Un autre contenu avec la même clé, une révision obsolète ou un saut d'état est refusé. La transaction associe état, événement et audit. startedAt = première mise en préparation ; readyAt = dernière confirmation READY active, effacée lors d'un blocage. Les anciennes confirmations sont dans les événements. Aucune notification push/SMS ni rémunération.
+
+Migration additive : order_preparations, preparation_events ; contraintes de transition et séquestre, historique immuable, cohérence état/événement vérifiée à la fin de transaction. Tests unitaires de transitions positives simulées et refus PostgreSQL sur checkout non payé, chiffré, accès croisé et reprise administrative. Le parcours positif complet avec paiement réel reste à valider après ledger/PSP/escrow. Pas de déploiement.

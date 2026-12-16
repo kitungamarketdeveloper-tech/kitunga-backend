@@ -24,3 +24,5 @@ CI PostgreSQL jetable : tests de création multiproducteur, rejeu concurrent, ca
 Alpha.27 : GET /customers/me/orders/:id/logistics et GET /admin/orders/:id/logistics exposent la disponibilité des points GPS et, côté admin uniquement, la distance géodésique par Farmer. Calcul sur snapshots immuables ; voir order-geography.md.
 
 Alpha.28 : POST /customers/me/orders/:id/delivery-quote calcule et fige les frais avant paiement ; état DELIVERY_QUOTED, toujours non payé. Annulation et expiration couvrent les deux états ouverts. Voir delivery-pricing.md ; les contraintes décrites pour alpha.26 sont étendues par la migration alpha.28.
+
+Alpha.29 : état de préparation indépendant sur chaque FarmerOrder, inclus dans les vues Market/Farmer/Admin ; voir order-preparation.md. Les mutations sont interdites tant que le checkout n'est pas PAID_ESCROW. Ce statut reste inaccessible à ce stade du projet.

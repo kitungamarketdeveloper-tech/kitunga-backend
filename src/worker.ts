@@ -5,6 +5,18 @@ import { StorageService } from './modules/media/storage.service';
 import { MediaCleanupService } from './modules/media/media-cleanup.service';
 import { CheckoutExpiryService } from './modules/orders/checkout-expiry.service';
 import { InventoryService } from './modules/inventory/inventory.service';
+import { LedgerService } from './modules/ledger/ledger.service';
+import { CommissionService } from './modules/wallet/commission.service';
+import { PaymentService } from './modules/payments/payment.service';
+import { ConfiguredPaymentProvider } from './modules/payments/payment.provider';
+import { DisbursementService } from './modules/disbursements/disbursement.service';
+import { ConfiguredDisbursementProvider } from './modules/disbursements/disbursement.provider';
+import { FinancialPinService } from './modules/auth/financial-pin.service';
+import { ConfiguredSmsSender } from './modules/auth/sms.service';
+import { AuthRateLimit } from './modules/auth/rate-limit.service';
+import { authConfig } from './modules/auth/auth.config';
+import { RedisService } from './database/redis.service';
+import { ReconciliationPoller } from './modules/reconciliation/reconciliation-poller';
 import { validateEnvironment } from './config/environment';
 // Infrastructure probe only. Business queues will be introduced with their modules.
 async function main() {
@@ -41,8 +53,20 @@ async function main() {
   const pruneTracking=()=>{if(trackingRunning)return;trackingRunning=db.$executeRaw`DELETE FROM mission_tracking_points WHERE id IN (SELECT id FROM mission_tracking_points WHERE "receivedAt" < CURRENT_TIMESTAMP-INTERVAL '30 days' ORDER BY "receivedAt" LIMIT 5000)`.catch(()=>console.error('Tracking retention sweep failed')).finally(()=>{trackingRunning=undefined;});};
   const trackingTimer=setInterval(pruneTracking,60000);pruneTracking();
   sweep();
+  const provider=new ConfiguredPaymentProvider(env),outProvider=new ConfiguredDisbursementProvider(env);
+  let pollRedis:RedisService|undefined,pollTimer:ReturnType<typeof setInterval>|undefined,pollRunning:Promise<void>|undefined;
+  if(provider.enabled&&outProvider.enabled){
+   const cfg=authConfig(process.env),ledger=new LedgerService(db);
+   pollRedis=new RedisService(env);
+   const rate=new AuthRateLimit(pollRedis),pin=new FinancialPinService(db,cfg,new ConfiguredSmsSender(cfg,rate),rate);
+   const payments=new PaymentService(db,ledger,new CommissionService(db,ledger),inventory,provider,cfg,rate);
+   const outgoing=new DisbursementService(db,ledger,pin,outProvider,cfg,rate);
+   const poller=new ReconciliationPoller(db,provider.name,payments,outgoing);
+   const poll=()=>{if(pollRunning)return;pollRunning=poller.sweep().then(r=>{if(r.errors)console.error('Reconciliation status checks failed:',r.errors);}).catch(()=>console.error('Reconciliation sweep failed')).finally(()=>{pollRunning=undefined;});};
+   pollTimer=setInterval(poll,60000);poll();
+  }
   let closing = false;
-  const close = async () => { if (closing) return; closing = true; try { clearInterval(timer);clearInterval(mediaTimer);clearInterval(trackingTimer);await trackingRunning; await running;await mediaRunning;storage.onModuleDestroy(); await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
+  const close = async () => { if (closing) return; closing = true; try { clearInterval(timer);clearInterval(mediaTimer);clearInterval(trackingTimer);if(pollTimer)clearInterval(pollTimer);await pollRunning;pollRedis?.onModuleDestroy();await trackingRunning; await running;await mediaRunning;storage.onModuleDestroy(); await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
   process.once('SIGTERM', () => void close());
   process.once('SIGINT', () => void close());
   await worker.waitUntilReady();

@@ -1216,3 +1216,63 @@ model DisbursementObservation {
  @@index([disbursementId,createdAt])
  @@map("disbursement_observations")
 }
+
+model ReconciliationRun {
+ id String @id @default(uuid())
+ provider String
+ currency String
+ periodStart DateTime
+ periodEnd DateTime
+ complete Boolean
+ sourceReference String
+ payloadHash String
+ createdBy String
+ createdAt DateTime @default(now())
+ summary Json
+ lines ReconciliationLine[]
+ findings ReconciliationFinding[]
+ @@unique([provider,currency,sourceReference])
+ @@index([createdAt])
+ @@map("reconciliation_runs")
+}
+model ReconciliationLine {
+ id String @id @default(uuid())
+ runId String
+ run ReconciliationRun @relation(fields:[runId],references:[id],onDelete:Restrict)
+ direction String
+ providerReference String
+ merchantId String?
+ amount BigInt
+ occurredAt DateTime
+ @@unique([runId,direction,providerReference])
+ @@map("reconciliation_lines")
+}
+model ReconciliationFinding {
+ id String @id @default(uuid())
+ runId String
+ run ReconciliationRun @relation(fields:[runId],references:[id],onDelete:Restrict)
+ code String
+ direction String
+ subjectKey String
+ evidence Json
+ createdAt DateTime @default(now())
+ review ReconciliationReview?
+ @@unique([runId,code,direction,subjectKey])
+ @@index([createdAt])
+ @@map("reconciliation_findings")
+}
+model ReconciliationReview {
+ findingId String @id
+ finding ReconciliationFinding @relation(fields:[findingId],references:[id],onDelete:Restrict)
+ actorId String
+ note String
+ createdAt DateTime @default(now())
+ @@map("reconciliation_reviews")
+}
+model ReconciliationPollClaim {
+ direction String
+ subjectId String
+ checkedAt DateTime
+ @@id([direction,subjectId])
+ @@map("reconciliation_poll_claims")
+}

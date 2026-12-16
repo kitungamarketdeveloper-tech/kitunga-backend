@@ -1,3 +1,5 @@
+import { ReconciliationService } from '../src/modules/reconciliation/reconciliation.service';
+import { ReconciliationPoller } from '../src/modules/reconciliation/reconciliation-poller';
 import type { Prisma } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { FinancialPinService } from '../src/modules/auth/financial-pin.service';
@@ -720,6 +722,35 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const final=await db.disbursement.findUniqueOrThrow({where:{id:rr.requestId}});
   await expect(db.$transaction(tx=>ledger.reverseInTransaction(tx,final.finalJournalId!,'Prohibited generic reversal'))).rejects.toThrow();
   expect((await ledger.trialBalance(ai)).currencies.every(v=>v.balanced)).toBe(true);
+  const reconciler=new ReconciliationService(db,ledger),n=new Date(),begin=new Date(n.getTime()-3600000);
+  // Closed period containing the earlier synthetic confirmations.
+  const statement={provider:'mock',currency:'USD',periodStart:begin.toISOString(),periodEnd:n.toISOString(),complete:false,sourceReference:'CI-'+randomUUID(),lines:[
+   {direction:'IN',providerReference:'mock-'+p.id,merchantId:p.id,amount:'1300',occurredAt:(await db.paymentIntent.findUniqueOrThrow({where:{id:p.id}})).capturedAt!.toISOString()},
+   {direction:'OUT',providerReference:'mock-out-'+w2.requestId,merchantId:w2.requestId,amount:'479',occurredAt:(await db.disbursement.findUniqueOrThrow({where:{id:w2.requestId}})).settledAt!.toISOString()},
+   {direction:'IN',providerReference:'unmatched-'+randomUUID(),amount:'100',occurredAt:begin.toISOString()}
+  ]};
+  const before=await db.ledgerJournal.count();
+  const report=await reconciler.importStatement(ai,statement);
+  expect(report.summary).toMatchObject({statementCount:3,matchedCount:1,findingCount:2,statementIn:'1400',statementOut:'479'});
+  const findings=await reconciler.findings(ai,{page:1,limit:20},report.id);
+  expect(findings.items.map(x=>x.code).sort()).toEqual(['AMOUNT_MISMATCH','UNKNOWN_REFERENCE']);
+  expect((await reconciler.importStatement(ai,{...statement,lines:[...statement.lines].reverse()})).replayed).toBe(true);
+  await expect(reconciler.importStatement(ai,{...statement,complete:true})).rejects.toThrow('déjà utilisée');
+  await expect(reconciler.importStatement(ai,{...statement,sourceReference:randomUUID(),lines:[statement.lines[0],statement.lines[0]]})).rejects.toThrow();
+  const full=await reconciler.importStatement(ai,{...statement,complete:true,sourceReference:randomUUID()});
+  expect((await reconciler.findings(ai,{page:1,limit:100},full.id)).items.some(x=>x.code==='MISSING_FROM_STATEMENT')).toBe(true);
+  const finding=findings.items[0];
+  await reconciler.review(ai,finding.id,'Examiné sans ajustement des fonds');
+  expect((await reconciler.findings(ai,{page:1,limit:20,review:'OPEN'},report.id)).total).toBe(1);
+  await expect(db.reconciliationFinding.update({where:{id:finding.id},data:{code:'STATUS_MISMATCH'}})).rejects.toThrow();
+  await expect(reconciler.runs(a.i,{page:1,limit:20})).rejects.toThrow();
+  const control=await reconciler.controls(ai);
+  expect(control.controls.find(x=>x.code==='LEDGER_PROJECTION_MISMATCH')?.count).toBe('0');
+  expect(await db.ledgerJournal.count()).toBe(before);
+  // Poll claims do not reissue transfers or select terminal successes.
+  const poller=new ReconciliationPoller(db,'mock',payments,disburse);
+  expect((await poller.claim()).some(x=>x.subjectId===w2.requestId)).toBe(false);
+  expect(outgoing.starts).toHaveLength(3);
  },60000);
  it('masks products after KYC revision changes but allows releasing existing reservations',async()=>{
   const id=await product(10),ref=randomUUID();await svc.reserve(id,ref,2,future());

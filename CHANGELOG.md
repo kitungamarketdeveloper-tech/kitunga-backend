@@ -1,3 +1,9 @@
+# 0.3.0-alpha.39 — Rapprochement PSP
+
+- Import idempotent de relevés normalisés par prestataire/devise, comparaison des références, montants, statuts, périodes et écritures exactes.
+- Rapports immuables, registre des anomalies, examen motivé, contrôles internes et worker de vérification périodique sans réémission.
+- CI #34 réussie ; nouvelle CI à confirmer. Relevés commerciaux, rapprochement bancaire et résolution des écarts restent à homologuer.
+
 # 0.3.0-alpha.38 — Retraits Farmer et remboursements
 
 - Frais fixes et limites versionnés par devise, devis de retrait, destination vérifiée et PIN financier consommé atomiquement avec réservation du solde disponible.

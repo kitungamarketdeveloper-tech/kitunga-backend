@@ -103,6 +103,13 @@ export class PaymentService{
   const eventId=randomUUID();
   return this.apply(p.id,result,'REFRESH',eventId,createHash('sha256').update(eventId).digest('hex'),i,admin);
  }
+ // Worker-only status inquiry; no initiation or forced result.
+ async poll(id:string){
+  const p=await this.db.paymentIntent.findUnique({where:{id}});
+  if(!p||!this.provider.enabled||p.provider!==this.provider.name||!['INITIATING','PENDING','UNKNOWN','FAILED'].includes(p.state)||Date.now()-p.createdAt.getTime()<120000)return null;
+  const r=await this.check(p),eventId=randomUUID();
+  return this.apply(p.id,r,'REFRESH',eventId,createHash('sha256').update(eventId).digest('hex'));
+ }
  async webhook(provider:string,e:PaymentWebhookDto,signature?:string){
   if(!this.provider.enabled||provider!==this.provider.name||!this.provider.verifyNotification(e,signature))throw new UnauthorizedException('Notification non authentifiée');
   await this.rate.check('payment-webhook',provider,300,60);

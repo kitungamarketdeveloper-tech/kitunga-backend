@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.38 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.39 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -150,3 +150,6 @@ Voir [gestion du séquestre](docs/escrow.md). Allocation après capture vérifi�
 
 ### Retraits Farmer et remboursements
 Voir [décaissements](docs/disbursements.md). PIN financier à usage unique, tarifs versionnés, réservation et rapprochement par statut vérifié, remboursement de captures tardives non allouées. Aucun PSP commercial activé.
+
+### Rapprochement PSP
+Voir [rapprochement](docs/reconciliation.md). Relevés normalisés, anomalies immuables, contrôles des projections ledger et worker de vérification sans réémission. PSP commercial non activé.

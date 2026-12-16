@@ -161,7 +161,16 @@ export class DisbursementService{
  });}
  async refresh(i:Identity,id:string){
   this.enabled();await this.rate.check('disbursement-refresh',i.userId,30,60);
-  const p=await this.db.$transaction(async tx=>{await this.principal(tx,i,'ADMIN','disbursements.dispatch');const d=await tx.disbursement.findUnique({where:{id}});if(!d)throw new NotFoundException();return d;});
+  return this.refreshInternal(id,i);
+ }
+ async poll(id:string){
+  if(!this.provider.enabled)return null;
+  const d=await this.db.disbursement.findUnique({where:{id}});
+  if(!d||d.provider!==this.provider.name||!['INITIATING','PENDING','UNKNOWN','FAILED'].includes(d.state)||!d.dispatchedAt||Date.now()-d.dispatchedAt.getTime()<120000)return null;
+  return this.refreshInternal(id);
+ }
+ private async refreshInternal(id:string,i?:Identity){
+  const p=await this.db.$transaction(async tx=>{if(i)await this.principal(tx,i,'ADMIN','disbursements.dispatch');const d=await tx.disbursement.findUnique({where:{id}});if(!d)throw new NotFoundException();return d;});
   if(['RESERVED','CANCELLED'].includes(p.state))throw new ConflictException('Décaissement non transmis');
   // Avoid a status check racing the outbound start call. Real adapters must
   // finish or time out well within this recovery grace period.
@@ -169,7 +178,7 @@ export class DisbursementService{
   if(p.provider!==this.provider.name)throw new ConflictException('Prestataire historique indisponible');
   let result:ProviderResult;try{result=await this.provider.check(id,p.providerReference);if(!result||!['PENDING','FAILED','SUCCESS','UNKNOWN'].includes(result.state)||typeof result.paymentId!=='string')throw new Error();}catch{result={state:'UNKNOWN',paymentId:id};}
   return this.locked(async tx=>{
-   await this.principal(tx,i,'ADMIN','disbursements.dispatch');
+   if(i)await this.principal(tx,i,'ADMIN','disbursements.dispatch');
    const d=await tx.disbursement.findUniqueOrThrow({where:{id}});
    const ref=validProviderRef(result.providerReference)?result.providerReference:null,amount=observedAmount(result.amount);
    const duplicate=ref?await tx.disbursement.findFirst({where:{provider:d.provider,providerReference:ref,id:{not:id}}}):null;
@@ -186,8 +195,8 @@ export class DisbursementService{
     disposition=mismatch?'MISMATCH':result.state==='PENDING'?'PENDING':'UNKNOWN';
     saved=await tx.disbursement.update({where:{id},data:{state:disposition==='PENDING'?'PENDING':'UNKNOWN',providerReference:d.providerReference??(!mismatch&&ref?ref:null)}});
    }
-   await tx.disbursementObservation.create({data:{disbursementId:id,providerState:result.state,providerReference:ref,observedCurrency:typeof result.currency==='string'&&result.currency.length<=8?result.currency:null,observedAmount:amount,disposition,actorId:i.userId}});
-   await this.audit(tx,i.userId,id,'DISBURSEMENT_'+disposition);return {...view(saved,true),disposition};
+   await tx.disbursementObservation.create({data:{disbursementId:id,providerState:result.state,providerReference:ref,observedCurrency:typeof result.currency==='string'&&result.currency.length<=8?result.currency:null,observedAmount:amount,disposition,actorId:i?.userId??'SYSTEM'}});
+   await this.audit(tx,i?.userId??'SYSTEM',id,'DISBURSEMENT_'+disposition);return {...view(saved,true),disposition};
   });
  }
  async list(i:Identity,q:DisbursementQuery,role:'ADMIN'|'FARMER'|'CUSTOMER'){

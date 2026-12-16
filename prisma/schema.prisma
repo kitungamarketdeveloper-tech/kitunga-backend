@@ -1276,3 +1276,27 @@ model ReconciliationPollClaim {
  @@id([direction,subjectId])
  @@map("reconciliation_poll_claims")
 }
+
+model RiderPayRule {
+ id String @id @default(uuid())
+ currency String
+ amount BigInt
+ current Boolean @default(true)
+ createdAt DateTime @default(now())
+ retiredAt DateTime?
+ createdBy String
+ @@index([currency,current])
+ @@map("rider_pay_rules")
+}
+model RiderEarning {
+ missionId String @id
+ riderId String
+ ruleId String
+ currency String
+ amount BigInt
+ journalId String @unique
+ earnedAt DateTime
+ createdAt DateTime @default(now())
+ @@index([riderId,earnedAt])
+ @@map("rider_earnings")
+}

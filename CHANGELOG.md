@@ -1,3 +1,8 @@
+# 0.3.0-alpha.40 — Rémunérations Rider
+
+- Forfaits versionnés USD/CDF, acquisition comptable sur preuve OTP et séquestre libéré, historique Rider.
+- Correctif de scellement des relevés par identité de transaction PostgreSQL.
+
 # 0.3.0-alpha.39 — Rapprochement PSP
 
 - Import idempotent de relevés normalisés par prestataire/devise, comparaison des références, montants, statuts, périodes et écritures exactes.

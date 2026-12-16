@@ -26,11 +26,12 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 22 | Recherche, filtres et accueil Market | Implémenté alpha.23, CI #19 réussie ; popularité transactionnelle à compléter après commandes |
 | 23 | Favoris Market par compte | Implémenté alpha.24, CI #20 réussie |
 | 24 | Panier persistant, contexte, révision et devis | Implémenté alpha.25, CI #21 réussie |
-| 25 | Checkout et commandes multiproducteurs | Implémenté alpha.26, CI à vérifier ; frais, paiement et orchestration logistique ultérieurs |
-| 26–32 | Géolocalisation/collecte, zones, préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
+| 25 | Checkout et commandes multiproducteurs | Implémenté alpha.26, CI #22 réussie ; frais, paiement et orchestration logistique ultérieurs |
+| 26 | Géolocalisation, lieux de collecte et livraison, distances PostGIS | Implémenté alpha.27, CI à vérifier ; itinéraires routiers et ETA ultérieurs |
+| 27–32 | Zones et frais, préparation, affectation, livraison, tracking/ETA, OTP/incidents | À faire |
 | 33–40 | Ledger, wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
 | 41–45 | Litiges, avis, assistance, notifications, alertes | À faire |
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 26 géolocalisation et lieux de collecte/livraison. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 27 zones de livraison et tarification logistique. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

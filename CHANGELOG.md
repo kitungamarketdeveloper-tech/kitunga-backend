@@ -1,3 +1,9 @@
+# 0.3.0-alpha.27 — Géolocalisation des commandes
+
+- Fonctions PostGIS WGS84, index spatiaux des adresses, points Farmer et positions Rider ; modèle de lecture par snapshots de commande.
+- Distance géodésique par commande Farmer, contrôle des coordonnées manquantes, endpoints logistiques privés, aucune distance routière ou ETA inventée.
+- Tests unitaires et PostgreSQL, contrôle de confidentialité et stabilité des distances historiques. CI #22 précédente réussie ; nouvelle CI à confirmer.
+
 # 0.3.0-alpha.26 — Checkout et commandes
 
 - Checkout idempotent par client, révision panier et adresse, références KTC/KT, commandes séparées par Farmer et snapshots immuables.

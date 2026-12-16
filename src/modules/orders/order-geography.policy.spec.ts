@@ -1,0 +1,8 @@
+import { coordinateIssue,geographyView,type OrderGeoRow } from './order-geography.policy';
+describe('Order geography',()=>{
+ const row:OrderGeoRow={orderId:'o',checkoutId:'c',farmerId:'f',reference:'KT1',pickupReady:true,deliveryReady:true,distanceMeters:1000};
+ it('distinguishes missing pickup, delivery and both',()=>{expect(coordinateIssue({...row,pickupReady:false})).toBe('MISSING_PICKUP');expect(coordinateIssue({...row,deliveryReady:false})).toBe('MISSING_DELIVERY');expect(coordinateIssue({pickupReady:false,deliveryReady:false})).toBe('MISSING_BOTH');expect(coordinateIssue(row)).toBeNull();});
+ it('never equates absence of coordinates with zero metres',()=>{expect(geographyView([{...row,pickupReady:false,distanceMeters:null}],true)).toMatchObject({coordinatesComplete:false,orders:[{distanceMeters:null,issue:'MISSING_PICKUP'}]});expect(geographyView([{...row,distanceMeters:0}],true).coordinatesComplete).toBe(true);});
+ it('requires all legs to have coordinates',()=>{expect(geographyView([],true).coordinatesComplete).toBe(false);expect(geographyView([row,{...row,deliveryReady:false,distanceMeters:null}],true).coordinatesComplete).toBe(false);});
+ it('hides exact distances from customers and does not invent routing',()=>{const view=geographyView([row],false);expect(view.orders[0]).not.toHaveProperty('distanceMeters');expect(view.orders[0]).not.toHaveProperty('farmerId');expect(view).toMatchObject({method:'WGS84_GEODESIC',roadRoutingAvailable:false,orders:[{roadDistanceMeters:null,estimatedDurationSeconds:null}]});expect(geographyView([row],true).orders[0]).toMatchObject({distanceMeters:1000});});
+});

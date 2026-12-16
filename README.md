@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.26 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.27 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -114,3 +114,6 @@ Voir [panier persistant](docs/cart.md). Les paniers sont séparés par segment e
 
 ### Checkout et commandes
 Voir [checkout et commandes](docs/orders.md). Les réservations sont groupées par validation client et les commandes ventilées par Farmer ; paiement désactivé en attente des frais de livraison et du PSP.
+
+### Géolocalisation et collecte
+Voir [géographie des commandes](docs/order-geography.md). Distances géodésiques PostGIS issues des snapshots ; pas de routage externe ni de tarification encore.

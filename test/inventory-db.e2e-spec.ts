@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../src/database/prisma.service';
+import { OrderGeographyService } from '../src/modules/orders/order-geography.service';
 import { OrdersService } from '../src/modules/orders/orders.service';
 import { CheckoutExpiryService } from '../src/modules/orders/checkout-expiry.service';
 import { CustomersService } from '../src/modules/customers/customers.service';
@@ -197,10 +198,20 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await db.session.update({where:{id:a.sessionId},data:{revokedAt:new Date()}});
   await expect(cart.get(a,ctx)).rejects.toThrow();
  },20000);
+ it('uses PostGIS WGS84 geography, longitude-first, and refuses invalid or incomplete pairs',async()=>{
+  const [r]=await db.$queryRaw<{equator:number;coincident:number;invalid:boolean;missing:boolean;wrongType:boolean;overflow:boolean}[]>`
+   SELECT round(ST_Distance(kitunga_geography(0,0),kitunga_geography(1,0),true))::integer AS equator,
+   round(ST_Distance(kitunga_geography(15,-4),kitunga_geography(15,-4),true))::integer AS coincident,
+   kitunga_geography(181,0) IS NULL AS invalid,
+   kitunga_snapshot_geography('{"latitude":-4}'::jsonb) IS NULL AS missing,
+   kitunga_snapshot_geography('{"latitude":"-4","longitude":15}'::jsonb) IS NULL AS "wrongType",
+   kitunga_snapshot_geography('{"latitude":1e1000,"longitude":15}'::jsonb) IS NULL AS overflow`;
+  expect(r).toEqual({equator:111319,coincident:0,invalid:true,missing:true,wrongType:true,overflow:true});
+ });
  it('creates a multi-Farmer checkout atomically, preserves snapshots, deduplicates requests and releases holds',async()=>{
   const id=await product(100),pricing=new PricingService(db),cart=new CartService(db,pricing),expiry=new CheckoutExpiryService(db,svc),orders=new OrdersService(db,cart,new CustomersService(db),new PartnersService(db),svc,expiry);
   const farmer=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'test-only',role:'FARMER'}});
-  await db.partnerProfile.create({data:{userId:farmer.id,role:'FARMER',firstName:'Second',lastName:'Farmer',farmName:'Second CI farm',pickupCity:'Kinshasa',commune:'Nsele',address:'Second CI address'}});
+  await db.partnerProfile.create({data:{userId:farmer.id,role:'FARMER',firstName:'Second',lastName:'Farmer',farmName:'Second CI farm',pickupCity:'Kinshasa',commune:'Nsele',address:'Second CI address',latitude:-4.3,longitude:15.3}});
   await db.kycRequest.create({data:{userId:farmer.id,role:'FARMER',revision:1,policyVersion:2,status:'APPROVED',evidenceReference:randomUUID(),profileSnapshot:{},reviewedBy:'ci-admin',reviewedAt:new Date(),reviewReason:'Test fixture'}});
   const m=await db.media.create({data:{ownerId:farmer.id,purpose:'PRODUCT',bucket:'ci-only',key:'ci/'+randomUUID(),mime:'image/webp',size:100,sha256:'a'.repeat(64),status:'READY'}});
   const p=await db.product.create({data:{farmerId:farmer.id,categoryId,name:'Second CI product',description:'CI fixture',origin:'Kinshasa',unit:'KG',active:true,publishedAt:new Date(),images:{create:{mediaId:m.id,position:0}}}});
@@ -211,7 +222,7 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
    return {userId:u.id,role:u.role,phone:u.phone,sessionId:s.id};
   }
   const buyer=await actor('CUSTOMER'),other=await actor('CUSTOMER'),ctx={segment:'B2C',currency:'USD'};
-  const address=await db.customerAddress.create({data:{customerId:buyer.userId,label:'Maison',city:'Kinshasa',commune:'Nsele',neighborhood:'CI',street:'CI street',parcelNumber:'1',recipientName:'CI recipient',recipientPhone:'+243812345678'}});
+  const address=await db.customerAddress.create({data:{customerId:buyer.userId,label:'Maison',city:'Kinshasa',commune:'Nsele',neighborhood:'CI',street:'CI street',parcelNumber:'1',recipientName:'CI recipient',recipientPhone:'+243812345678',latitude:-4.3,longitude:15.4}});
   const dto={...ctx,saleUnit:'KG',stockPerSale:1,tiers:[{minQuantity:1,unitAmount:'250'}]};
   const a=await pricing.save(id,farmerId,dto),b=await pricing.save(p.id,farmer.id,{...dto,tiers:[{minQuantity:1,unitAmount:'400'}]});
   await cart.setLine(buyer,{...ctx,expectedRevision:0,priceId:a.id,quantity:4});
@@ -224,6 +235,16 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   expect((await svc.read(id)).reserved).toBe(4);expect((await svc.read(p.id)).reserved).toBe(5);
   expect((await cart.get(buyer,ctx))).toMatchObject({lineCount:0,revision:3});
   await expect(orders.create(buyer,{...req,addressId:randomUUID()})).rejects.toThrow('Référence de validation');
+  const geo=new OrderGeographyService(db);
+  const buyerGeo=await geo.get(buyer,x.id,'CUSTOMER');expect(buyerGeo.coordinatesComplete).toBe(false);expect(buyerGeo.orders.every(o=>!('distanceMeters' in o))).toBe(true);
+  await expect(geo.get(other,x.id,'CUSTOMER')).rejects.toThrow();
+  const facts=await db.$transaction(tx=>geo.factsInTransaction(tx,x.id));
+  expect(facts.find(o=>o.farmerId===farmerId)).toMatchObject({pickupReady:false,deliveryReady:true,distanceMeters:null});
+  const leg=facts.find(o=>o.farmerId===farmer.id)!;expect(leg.distanceMeters).toBeGreaterThan(11000);expect(leg.distanceMeters).toBeLessThan(11200);
+  const admin=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'ci-only',role:'ADMIN',superAdmin:true}});
+  const adminSession=await db.session.create({data:{userId:admin.id,expiresAt:new Date(Date.now()+600000),mfaVerifiedAt:new Date()}});
+  const adminActor={userId:admin.id,role:'ADMIN',phone:admin.phone,sessionId:adminSession.id};
+  expect((await geo.get(adminActor,x.id,'ADMIN')).orders.find(o=>o.orderId===leg.orderId)).toMatchObject({distanceMeters:leg.distanceMeters});
   await expect(orders.detail(other,x.id,'CUSTOMER')).rejects.toThrow();
   await expect(orders.cancel(other,x.id)).rejects.toThrow();
   const farmerSession=await db.session.create({data:{userId:farmer.id,expiresAt:new Date(Date.now()+600000)}});
@@ -232,7 +253,9 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const farmerView=await orders.farmerDetail(farmerActor,ownOrder.id);
   expect(farmerView).toMatchObject({preparationAllowed:false,subtotal:'2000'});expect(farmerView).not.toHaveProperty('deliverySnapshot');
   await expect(orders.farmerDetail(farmerActor,x.orders.find(o=>o.farmerId===farmerId)!.id)).rejects.toThrow();
-  await db.customerAddress.update({where:{id:address.id},data:{recipientName:'Changed'}});
+  await db.customerAddress.update({where:{id:address.id},data:{recipientName:'Changed',latitude:-4.5,longitude:15.5}});
+  await db.partnerProfile.update({where:{userId_role:{userId:farmer.id,role:'FARMER'}},data:{latitude:-4.6,longitude:15.6}});
+  expect(await db.$transaction(tx=>geo.factsInTransaction(tx,x.id))).toEqual(facts);
   await db.product.update({where:{id},data:{name:'Changed'}});
   expect((await orders.detail(buyer,x.id,'CUSTOMER')).deliverySnapshot).toMatchObject({recipientName:'CI recipient'});
   expect((await orders.detail(buyer,x.id,'CUSTOMER')).orders.find(o=>o.farmerId===farmerId)?.lines[0].productSnapshot).toMatchObject({name:'CI product'});

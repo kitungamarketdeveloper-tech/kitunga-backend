@@ -32,13 +32,13 @@ RETURNS TEXT LANGUAGE SQL IMMUTABLE AS $$
       OR event_action LIKE '%_RULE_%' THEN 'SETTINGS'
     ELSE 'OTHER' END;
 $$;
-CREATE FUNCTION kitunga_support_audit() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION kitunga_support_audit() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   INSERT INTO access_audit (id,"actorId","targetId",action,details)
     VALUES (gen_random_uuid()::text,NEW."actorId",NEW."ticketId",'SUPPORT_' || NEW.action,
       jsonb_build_object('version', NEW.version));
   RETURN NEW;
-END; $;
+END; $$;
 CREATE TRIGGER kitunga_support_audit AFTER INSERT ON support_events
   FOR EACH ROW WHEN (NEW.staff) EXECUTE FUNCTION kitunga_support_audit();
 COMMIT;

@@ -1326,3 +1326,38 @@ model RiderSettlementLine {
  @@index([settlementId])
  @@map("rider_settlement_lines")
 }
+
+model DisputeCase {
+ id String @id @default(uuid())
+ orderId String
+ openedBy String
+ reason String
+ status String @default("OPEN")
+ createdAt DateTime @default(now())
+ closedAt DateTime?
+ messages DisputeMessage[]
+ decision DisputeDecision?
+ @@index([orderId,createdAt])
+ @@map("dispute_cases")
+}
+model DisputeMessage {
+ id String @id @default(uuid())
+ caseId String
+ dispute DisputeCase @relation(fields:[caseId],references:[id],onDelete:Restrict)
+ actorId String
+ body String
+ createdAt DateTime @default(now())
+ @@index([caseId,createdAt])
+ @@map("dispute_messages")
+}
+model DisputeDecision {
+ caseId String @id
+ dispute DisputeCase @relation(fields:[caseId],references:[id],onDelete:Restrict)
+ action String
+ reason String
+ proposedBy String
+ approvedBy String?
+ approvedAt DateTime?
+ createdAt DateTime @default(now())
+ @@map("dispute_decisions")
+}

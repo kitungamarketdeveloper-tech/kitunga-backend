@@ -1,3 +1,7 @@
+# 0.3.0-alpha.42 — Litiges
+
+- Dossiers, échanges, gel de libération et décisions à double contrôle. Remboursements de fonds alloués non exécutables à ce stade.
+
 # 0.3.0-alpha.41 — Règlements Rider
 
 - Enregistrement atomique des règlements externes documentés, par Rider et devise, avec prévention des doubles règlements.

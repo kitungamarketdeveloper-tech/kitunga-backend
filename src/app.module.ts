@@ -1,3 +1,4 @@
+import { DisputesModule } from './modules/disputes/disputes.module';
 import { RiderPayModule } from './modules/rider-pay/rider-pay.module';
 import { ReconciliationModule } from './modules/reconciliation/reconciliation.module';
 import { DisbursementsModule } from './modules/disbursements/disbursements.module';
@@ -19,5 +20,5 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from './config/config.module';
 import { AppLogger } from './common/app-logger';
 import { HealthModule } from './modules/health/health.module';
-@Module({ imports: [ConfigModule, HealthModule, AuthModule, UsersModule, CustomersModule, PartnersModule, MediaModule, CatalogModule, InventoryModule, PricingModule,PayoutModule,OrdersModule,LedgerModule,WalletModule,PaymentsModule,EscrowModule,DisbursementsModule,ReconciliationModule,RiderPayModule], providers: [AppLogger] })
+@Module({ imports: [ConfigModule, HealthModule, AuthModule, UsersModule, CustomersModule, PartnersModule, MediaModule, CatalogModule, InventoryModule, PricingModule,PayoutModule,OrdersModule,LedgerModule,WalletModule,PaymentsModule,EscrowModule,DisbursementsModule,ReconciliationModule,RiderPayModule,DisputesModule], providers: [AppLogger] })
 export class AppModule {}

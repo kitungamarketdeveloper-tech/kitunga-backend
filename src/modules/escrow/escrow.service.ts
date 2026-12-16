@@ -47,6 +47,7 @@ export class EscrowService{
   await this.ledger.lockInTransaction(tx);
   const {m,e}=await this.missionEscrow(tx,missionId);
   if(e.state==='RELEASED'&&e.missionId===missionId)return view(e,'ADMIN');
+  if(await tx.disputeCase.count({where:{orderId:e.orderId,status:'OPEN'}}))throw new ConflictException('Litige ouvert : libération suspendue');
   if(e.state!=='HELD'||m.status!=='DELIVERED'||!m.deliveryProof||m.incidents.length||m.order.checkout.status!=='PAID_ESCROW')throw new ConflictException('Preuve de livraison ou séquestre non valide');
   const c=e.currency,f=m.order.farmerId,checkout=m.order.checkoutId,entries:LedgerLine[]=[];
   await this.line(tx,entries,'FARMER_ESCROW',c,f,'DEBIT',e.net);

@@ -20,3 +20,5 @@ POST /admin/escrow/checkouts/:id/recover : escrow.recover, MFA ; reprise idempot
 Tous les montants sont des chaînes entières en unités minimales, sans conversion implicite.
 
 Tests : allocation multiproducteur et frais exacts, rejet snapshots incohérents, cas net zéro, parcours synthétique capture -> préparation -> affectation -> collecte -> livraison -> OTP -> libération et clôture, second parcours OTP_LOCKED, idempotence, contrôle propriétaire et protection contrepassation, balance. Codes et positions de fixture exclusivement dans la base CI jetable. CI à confirmer ; tests commerciaux PSP, multi-Farmer positif complet, charge, comptabilité et recette terrain restent nécessaires. Aucun PSP commercial activé.
+
+Alpha.38 : circuit de remboursement limité aux captures CAPTURED_REVIEW non allouées et checkout CANCELLED/EXPIRED, débit CUSTOMER_ESCROW vers CUSTOMER_REFUND_PENDING, restitution si échec confirmé. Le séquestre alloué ne peut être remboursé par ce circuit ; décisions de litige ultérieures. Voir disbursements.md.

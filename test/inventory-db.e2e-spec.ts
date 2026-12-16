@@ -1,4 +1,10 @@
 import type { Prisma } from '@prisma/client';
+import * as argon2 from 'argon2';
+import { FinancialPinService } from '../src/modules/auth/financial-pin.service';
+import { financialPinScope } from '../src/modules/auth/financial-pin.policy';
+import type { SmsSender } from '../src/modules/auth/sms.service';
+import { DisbursementService } from '../src/modules/disbursements/disbursement.service';
+import { ConfiguredDisbursementProvider,type DisbursementRequest } from '../src/modules/disbursements/disbursement.provider';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../src/database/prisma.service';
 import { EscrowService } from '../src/modules/escrow/escrow.service';
@@ -645,7 +651,76 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await expect(db.$transaction(tx=>escrow.releaseInTransaction(tx,mid))).rejects.toThrow();
   expect(await db.ledgerJournal.count({where:{sourceType:'DISPUTE_HOLD',sourceId:oid}})).toBe(1);
   expect((await ledger.trialBalance(ai)).currencies.every(v=>v.balanced)).toBe(true);
- },40000);
+  // CI-only credentials; real FinancialPinService grants and consumption.
+  await db.user.update({where:{id:farmerId},data:{passwordHash:'ci-only-not-a-login-secret'}});
+  const profile=await db.partnerProfile.findUniqueOrThrow({where:{userId_role:{userId:farmerId,role:'FARMER'}}});
+  const dest=await db.payoutDestination.create({data:{userId:farmerId,operatorCode:'MPESA',phone:farmer.phone,holderName:'Test Farmer',profileRevision:profile.revision,status:'VERIFIED',phoneVerifiedAt:new Date(Date.now()-86400001),protectedUntil:new Date(Date.now()-1000),reviewedAt:new Date(),reviewedBy:admin.id,reason:'CI holder verification'}});
+  const pinHash=await argon2.hash(digest('ci-only',financialPinScope(farmerId),'0123'),{type:argon2.argon2id});
+  await db.financialPin.create({data:{userId:farmerId,hash:pinHash}});
+  const cfg={jwtSecret:'ci-only',pepper:'ci-only',sms:'mock' as const};
+  const pin=new FinancialPinService(db,cfg,{sendOtp:async()=>undefined} as unknown as SmsSender,rate);
+  class TestDisbursementProvider extends ConfiguredDisbursementProvider{
+   starts:DisbursementRequest[]=[];
+   outcomes=new Map<string,ProviderResult>();
+   override async start(d:DisbursementRequest){this.starts.push(d);return super.start(d);}
+   override async check(id:string,ref:string|null){return this.outcomes.get(id)??super.check(id,ref);}
+  }
+  const outgoing=new TestDisbursementProvider({nodeEnv:'test',paymentProvider:'mock'} as Environment);
+  const disburse=new DisbursementService(db,ledger,pin,outgoing,cfg,rate);
+  const terms={currency:'USD',fixedFee:'20',minimum:'100',maximum:'900',dailyLimit:'2000'};
+  await expect(disburse.quote(fi,{destinationId:dest.id,currency:'USD',amountMinor:'500'})).rejects.toThrow('non configurés');
+  const rule=await disburse.saveRule(ai,terms);
+  expect((await disburse.saveRule(ai,terms)).id).toBe(rule.id);
+  const quote=await disburse.quote(fi,{destinationId:dest.id,currency:'USD',amountMinor:'500'});
+  expect(quote).toMatchObject({gross:'500',fee:'20',net:'480',ruleId:rule.id});
+  const withdrawal=async(amountMinor:string)=>{
+   const requestId=randomUUID(),grant=await pin.authorize(fi,{pin:'0123',intentId:requestId,destinationId:dest.id,amountMinor,currency:'USD'},'127.0.0.1');
+   return {requestId,destinationId:dest.id,currency:'USD',amountMinor,ruleId:rule.id,expectedFee:'20',authorization:grant.authorization};
+  };
+  const w=await withdrawal('500');
+  await expect(disburse.withdraw(fi,{...w,expectedFee:'21'})).rejects.toThrow('Tarif modifié');
+  const concurrent=await Promise.all([disburse.withdraw(fi,w),disburse.withdraw(fi,w)]);
+  expect(concurrent.map(v=>v.replayed).sort()).toEqual([false,true]);
+  expect((await wallet.balances(fi,farmerId,{currency:'USD'})).currencies[0]).toMatchObject({available:'440',withdrawalPending:'500',disputed:'940'});
+  await expect(disburse.withdraw(fi,{...w,requestId:randomUUID()})).rejects.toThrow();
+  const start=await Promise.all([disburse.dispatch(ai,w.requestId),disburse.dispatch(ai,w.requestId)]);
+  expect(start[0].id).toBe(w.requestId);expect(outgoing.starts).toHaveLength(1);
+  await expect(disburse.cancel(fi,w.requestId)).rejects.toThrow();
+  outgoing.outcomes.set(w.requestId,{state:'SUCCESS',paymentId:w.requestId,providerReference:'mock-out-'+w.requestId,currency:'USD',amount:'479'});
+  expect((await disburse.refresh(ai,w.requestId)).state).toBe('UNKNOWN');
+  expect((await wallet.balances(fi,farmerId,{currency:'USD'})).currencies[0].withdrawalPending).toBe('500');
+  outgoing.outcomes.set(w.requestId,{state:'FAILED',paymentId:w.requestId,providerReference:'mock-out-'+w.requestId,currency:'USD',amount:'480'});
+  expect((await disburse.refresh(ai,w.requestId)).state).toBe('FAILED');
+  expect((await wallet.balances(fi,farmerId,{currency:'USD'})).currencies[0]).toMatchObject({available:'940',withdrawalPending:'0'});
+  const w2=await withdrawal('500');await disburse.withdraw(fi,w2);await disburse.dispatch(ai,w2.requestId);
+  outgoing.outcomes.set(w2.requestId,{state:'SUCCESS',paymentId:w2.requestId,providerReference:'mock-out-'+w2.requestId,currency:'USD',amount:'480'});
+  const settle=await Promise.all([disburse.refresh(ai,w2.requestId),disburse.refresh(ai,w2.requestId)]);
+  expect(settle.every(v=>v.state==='SUCCEEDED')).toBe(true);
+  expect(await db.ledgerJournal.count({where:{sourceType:'FARMER_PAYOUT_SETTLE',sourceId:w2.requestId}})).toBe(1);
+  expect((await wallet.balances(fi,farmerId,{currency:'USD'})).currencies[0]).toMatchObject({available:'440',withdrawalPending:'0',disputed:'940'});
+  const w3=await withdrawal('200');await disburse.withdraw(fi,w3);
+  expect((await disburse.cancel(fi,w3.requestId)).state).toBe('CANCELLED');
+  expect((await wallet.balances(fi,farmerId,{currency:'USD'})).currencies[0].available).toBe('440');
+  await expect(disburse.detail(b.i,w2.requestId,'CUSTOMER')).rejects.toThrow();
+  const rr={requestId:randomUUID(),reason:'Refund late verified capture'};
+  await expect(disburse.refund(ai,p.id,rr)).rejects.toThrow();
+  const refund=await disburse.refund(ai,late.id,rr);
+  expect(refund).toMatchObject({state:'RESERVED',gross:'1300',fee:'0',net:'1300'});
+  await expect(disburse.dispatch(ai,rr.requestId)).rejects.toThrow('Second administrateur');
+  const admin2=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'ci-only',role:'ADMIN',superAdmin:true}});
+  const as2=await db.session.create({data:{userId:admin2.id,expiresAt:new Date(Date.now()+600000),mfaVerifiedAt:new Date()}});
+  const ai2={userId:admin2.id,role:'ADMIN',phone:admin2.phone,sessionId:as2.id};
+  await disburse.dispatch(ai2,rr.requestId);
+  expect(outgoing.starts.at(-1)).toMatchObject({kind:'REFUND',originalPaymentReference:'mock-'+late.id,amount:'1300'});
+  outgoing.outcomes.set(rr.requestId,{state:'SUCCESS',paymentId:rr.requestId,providerReference:'mock-out-'+rr.requestId,currency:'USD',amount:'1300'});
+  expect((await disburse.refresh(ai2,rr.requestId)).state).toBe('SUCCEEDED');
+  expect((await disburse.detail(b.i,rr.requestId,'CUSTOMER')).state).toBe('SUCCEEDED');
+  await expect(disburse.detail(a.i,rr.requestId,'CUSTOMER')).rejects.toThrow();
+  await expect(disburse.refund(ai,late.id,{...rr,requestId:randomUUID()})).rejects.toThrow();
+  const final=await db.disbursement.findUniqueOrThrow({where:{id:rr.requestId}});
+  await expect(db.$transaction(tx=>ledger.reverseInTransaction(tx,final.finalJournalId!,'Prohibited generic reversal'))).rejects.toThrow();
+  expect((await ledger.trialBalance(ai)).currencies.every(v=>v.balanced)).toBe(true);
+ },60000);
  it('masks products after KYC revision changes but allows releasing existing reservations',async()=>{
   const id=await product(10),ref=randomUUID();await svc.reserve(id,ref,2,future());
   await db.partnerProfile.update({where:{userId_role:{userId:farmerId,role:'FARMER'}},data:{revision:{increment:1}}});

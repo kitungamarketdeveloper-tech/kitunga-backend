@@ -42,6 +42,7 @@ model User {
   farmerOrders FarmerOrder[]
   riderMissions RiderMission[]
   ledgerAccounts LedgerAccount[]
+  disbursements Disbursement[]
   permissions UserPermission[]
   superAdmin Boolean @default(false)
   updatedAt DateTime @updatedAt
@@ -630,6 +631,7 @@ model PayoutDestination {
  reason String?
  protectedUntil DateTime
  createdAt DateTime @default(now())
+ disbursements Disbursement[]
  @@index([userId,status])
  @@map("payout_destinations")
 }
@@ -1029,6 +1031,8 @@ model LedgerJournal {
  escrowAllocation OrderEscrow? @relation("EscrowAllocation")
  escrowRelease OrderEscrow? @relation("EscrowRelease")
  escrowDispute OrderEscrow? @relation("EscrowDispute")
+ disbursementReserve Disbursement? @relation("DisbursementReserve")
+ disbursementFinal Disbursement? @relation("DisbursementFinal")
  createdAt DateTime @default(now())
  postedAt DateTime?
  entries LedgerEntry[]
@@ -1100,6 +1104,7 @@ model PaymentIntent {
  capturedAt DateTime?
  observations PaymentObservation[]
  escrows OrderEscrow[]
+ refund Disbursement?
  @@unique([provider,providerReference])
  @@index([state,createdAt])
  @@map("payment_intents")
@@ -1145,4 +1150,69 @@ model OrderEscrow {
  settledAt DateTime?
  @@index([paymentId,state])
  @@map("order_escrows")
+}
+
+model WithdrawalRule {
+ id String @id @default(uuid())
+ currency String
+ fixedFee BigInt
+ minimum BigInt
+ maximum BigInt
+ dailyLimit BigInt
+ current Boolean @default(true)
+ createdBy String
+ createdAt DateTime @default(now())
+ retiredAt DateTime?
+ disbursements Disbursement[]
+ @@index([currency,createdAt])
+ @@map("withdrawal_rules")
+}
+model Disbursement {
+ id String @id
+ kind String
+ ownerId String
+ owner User @relation(fields:[ownerId],references:[id],onDelete:Restrict)
+ destinationId String?
+ destination PayoutDestination? @relation(fields:[destinationId],references:[id],onDelete:Restrict)
+ destinationHash String?
+ ruleId String?
+ rule WithdrawalRule? @relation(fields:[ruleId],references:[id],onDelete:Restrict)
+ paymentId String? @unique
+ payment PaymentIntent? @relation(fields:[paymentId],references:[id],onDelete:Restrict)
+ currency String
+ gross BigInt
+ fee BigInt
+ net BigInt
+ provider String
+ providerReference String?
+ state String
+ reserveJournalId String @unique
+ reserveJournal LedgerJournal @relation("DisbursementReserve",fields:[reserveJournalId],references:[id],onDelete:Restrict)
+ finalJournalId String? @unique
+ finalJournal LedgerJournal? @relation("DisbursementFinal",fields:[finalJournalId],references:[id],onDelete:Restrict)
+ requestedBy String
+ reason String?
+ dispatchedBy String?
+ createdAt DateTime @default(now())
+ dispatchedAt DateTime?
+ settledAt DateTime?
+ observations DisbursementObservation[]
+ @@unique([provider,providerReference])
+ @@index([ownerId,createdAt])
+ @@index([state,createdAt])
+ @@map("disbursements")
+}
+model DisbursementObservation {
+ id String @id @default(uuid())
+ disbursementId String
+ disbursement Disbursement @relation(fields:[disbursementId],references:[id],onDelete:Restrict)
+ providerState String
+ providerReference String?
+ observedCurrency String?
+ observedAmount BigInt?
+ disposition String
+ actorId String
+ createdAt DateTime @default(now())
+ @@index([disbursementId,createdAt])
+ @@map("disbursement_observations")
 }

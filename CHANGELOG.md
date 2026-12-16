@@ -1,3 +1,10 @@
+# 0.3.0-alpha.38 — Retraits Farmer et remboursements
+
+- Frais fixes et limites versionnés par devise, devis de retrait, destination vérifiée et PIN financier consommé atomiquement avec réservation du solde disponible.
+- Décaissement sur instruction administrative, état incertain sans réémission, règlement ou restauration sur preuve de statut, journaux exacts et observations immuables.
+- Remboursement intégral d'une capture tardive non allouée, double contrôle administratif et référence de paiement originale. Pas de remboursement après allocation ni résolution financière de litige dans cette version.
+- CI #33 réussie ; nouvelle CI à confirmer. Adaptateur mock sans succès artificiel en API, aucun transfert commercial.
+
 # 0.3.0-alpha.37 — Séquestre par commande
 
 - Allocation atomique du net Farmer sur capture vérifiée, commission et livraison réservées côté client jusqu'à remise.

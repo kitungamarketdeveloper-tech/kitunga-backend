@@ -37,10 +37,11 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 33 | Ledger comptable à double entrée, comptes et journal immuable | Implémenté alpha.34, CI #30 : migrations et tests unitaires OK, contrepassation PostgreSQL en échec ; correctif de contrepassation alpha.35 validé dans CI #31 ; aucun flux financier réel activé |
 | 34 | Portefeuilles Farmer et commissions versionnées | Implémenté alpha.35, CI #31 : migrations et 265 tests unitaires réussis, 18/19 tests PostgreSQL ; refus synchrone dans test wallet corrigé alpha.36, CI #32 réussie ; gel avant paiement et alimentation réelle aux étapes 35–36 |
 | 35 | Cycle de paiement, notifications signées et vérification PSP, capture ledger | Implémenté alpha.36, adaptateur mock non productif uniquement ; PSP réel à sélectionner et homologuer, CI #32 réussie |
-| 36 | Séquestre par commande, libération OTP et blocage | Implémenté alpha.37, CI à vérifier ; paiement réel non activé |
-| 37–40 | Retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
+| 36 | Séquestre par commande, libération OTP et blocage | Implémenté alpha.37, CI #33 réussie ; paiement réel non activé |
+| 37 | Retraits Farmer, PIN, réservations et remboursements de captures tardives | Implémenté alpha.38, CI à vérifier ; adaptateur mock uniquement, litiges et remboursements après allocation à l'étape 41 |
+| 38–40 | Rapprochement, forfaits Rider, règlement Rider | À faire |
 | 41–45 | Litiges, avis, assistance, notifications, alertes | À faire |
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 37 retraits Farmer et remboursements. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 38 rapprochement des transactions PSP. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

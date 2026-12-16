@@ -1,3 +1,7 @@
+# 0.3.0-alpha.48 — Registres et rapports
+
+- Registre filtré, rapport par type, statut et devise, export CSV journalisé, recherche et préférences individuelles.
+
 # 0.3.0-alpha.47 — Tableaux de bord
 
 - Indicateurs Admin, Farmer et Rider selon la session. Périodes en heure de Kinshasa et devises séparées.

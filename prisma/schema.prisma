@@ -1448,3 +1448,12 @@ model AdminAlert {
   @@index([source,status,priority,createdAt,id], map:"admin_alert_queue_idx")
   @@map("admin_alerts")
 }
+
+model RegisterPreference {
+  userId String @id
+  days Int
+  pageSize Int
+  currency String
+  updatedAt DateTime @updatedAt
+  @@map("register_preferences")
+}

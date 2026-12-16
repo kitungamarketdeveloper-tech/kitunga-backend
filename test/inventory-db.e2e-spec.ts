@@ -1,3 +1,4 @@
+import { RegistersService } from '../src/modules/registers/registers.service';
 import { DashboardService } from '../src/modules/dashboard/dashboard.service';
 import { RiderPayService } from '../src/modules/rider-pay/rider-pay.service';
 import { AlertsService } from '../src/modules/alerts/alerts.service';
@@ -886,6 +887,37 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
     recent: [{ missionId, paid: true }],
     earnings: [{ currency: 'USD', total: '125', pending: '0', paid: '125' }, { currency: 'CDF', total: '0' }],
   });
+  const registers = new RegistersService(db);
+  await expect(registers.list(fi, {})).rejects.toThrow();
+  await expect(registers.list(actor, { source: 'PAYMENT' })).rejects.toThrow();
+  await expect(registers.exportCsv(actor, {})).rejects.toThrow();
+  expect(await registers.settings(actor)).toMatchObject({ sources: ['ORDER'], operators: null, exportAllowed: false });
+  await registers.save(actor, { pageSize: 1, days: 7, currency: 'USD' });
+  const limitedRegister = await registers.list(actor, {});
+  expect(limitedRegister.limit).toBe(1);
+  expect(limitedRegister.items).toHaveLength(1);
+  expect(limitedRegister.items[0].source).toBe('ORDER');
+  expect((await registers.settings(ai)).preferences).toEqual({ pageSize: 20, days: 30, currency: 'ALL' });
+  const orderRef = (await db.farmerOrder.findUniqueOrThrow({ where: { id: orderId } })).reference;
+  expect((await registers.search(actor, orderRef.toLowerCase())).entries).toContainEqual(
+    expect.objectContaining({ id: orderId, source: 'ORDER', amount: '1000' }));
+  expect(await registers.search(actor, p.id)).toEqual({ entries: [], users: [] });
+  expect((await registers.search(ai, admin.phone)).users).toEqual([{ id: admin.id, role: 'ADMIN', name: null }]);
+  expect((await registers.search(ai, p.id)).entries).toContainEqual(expect.objectContaining({ id: p.id, source: 'PAYMENT' }));
+  const allRecords = await registers.list(ai, { limit: 100 });
+  expect(allRecords.items.map(r => r.source)).toEqual(expect.arrayContaining([
+    'ORDER', 'MISSION', 'PAYMENT', 'WITHDRAWAL', 'REFUND', 'RIDER_SETTLEMENT',
+  ]));
+  expect(() => JSON.stringify(allRecords)).not.toThrow();
+  expect((await registers.report(ai, { source: 'RIDER_SETTLEMENT' })).groups).toEqual([
+    { source: 'RIDER_SETTLEMENT', status: 'PAID', currency: 'USD', count: 1, total: '125' },
+  ]);
+  expect((await registers.report(ai, { source: 'MISSION', status: 'DELIVERED' })).groups).toContainEqual(
+    expect.objectContaining({ currency: null, total: null, count: 1 }));
+  const registerCsv = await registers.exportCsv(ai, { source: 'ORDER', reference: orderRef });
+  expect(registerCsv).toContain(orderRef);
+  expect(registerCsv).not.toContain(admin.phone);
+  expect(await db.accessAudit.count({ where: { actorId: ai.userId, action: 'REGISTER_EXPORTED' } })).toBe(1);
   // Poll claims do not reissue transfers or select terminal successes.
   const poller=new ReconciliationPoller(db,'mock',payments,disburse);
   expect((await poller.claim()).some(x=>x.subjectId===w2.requestId)).toBe(false);

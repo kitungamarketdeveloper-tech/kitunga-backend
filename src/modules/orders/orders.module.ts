@@ -10,8 +10,10 @@ import { DeliveryService } from './delivery.service';
 import { AdminDeliveryController,CustomerDeliveryController } from './delivery.controller';
 import { PreparationService } from './preparation.service';
 import { FarmerPreparationController,AdminPreparationController } from './preparation.controller';
+import { MissionsService } from './missions.service';
+import { AdminMissionsController,RiderMissionsController } from './missions.controller';
 import { OrdersService } from './orders.service';
 import { CheckoutExpiryService } from './checkout-expiry.service';
 import { CustomerOrdersController,FarmerOrdersController,AdminOrdersController } from './orders.controller';
-@Module({imports:[DatabaseModule,AuthModule,CustomersModule,PartnersModule,InventoryModule],controllers:[CustomerOrdersController,FarmerOrdersController,AdminOrdersController,AdminDeliveryController,CustomerDeliveryController,FarmerPreparationController,AdminPreparationController],providers:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,PermissionsGuard],exports:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService]})
+@Module({imports:[DatabaseModule,AuthModule,CustomersModule,PartnersModule,InventoryModule],controllers:[CustomerOrdersController,FarmerOrdersController,AdminOrdersController,AdminDeliveryController,CustomerDeliveryController,FarmerPreparationController,AdminPreparationController,AdminMissionsController,RiderMissionsController],providers:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService,PermissionsGuard],exports:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService]})
 export class OrdersModule{}

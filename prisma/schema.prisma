@@ -40,6 +40,7 @@ model User {
   media Media[]
   products Product[]
   farmerOrders FarmerOrder[]
+  riderMissions RiderMission[]
   permissions UserPermission[]
   superAdmin Boolean @default(false)
   updatedAt DateTime @updatedAt
@@ -550,6 +551,7 @@ model RiderOperation {
  available Boolean @default(false)
  availabilityChangedAt DateTime?
  currentMissionId String? @unique
+ currentMission RiderMission? @relation("CurrentRiderMission",fields:[currentMissionId],references:[id],onDelete:Restrict)
  lastLatitude Float?
  lastLongitude Float?
  lastAccuracy Float?
@@ -759,6 +761,7 @@ model FarmerOrder {
  lines OrderLine[]
  preparation OrderPreparation?
  preparationEvents PreparationEvent[]
+ missions RiderMission[]
  @@unique([checkoutId,farmerId])
  @@index([farmerId,createdAt])
  @@map("farmer_orders")
@@ -865,4 +868,43 @@ model PreparationEvent {
  @@unique([orderId,requestId])
  @@unique([orderId,revision])
  @@map("preparation_events")
+}
+
+model RiderMission {
+ id String @id @default(uuid())
+ reference String @unique
+ orderId String
+ order FarmerOrder @relation(fields:[orderId],references:[id],onDelete:Restrict)
+ riderId String
+ rider User @relation(fields:[riderId],references:[id],onDelete:Restrict)
+ currentOperation RiderOperation? @relation("CurrentRiderMission")
+ zoneCode String
+ profileRevision Int
+ status String
+ revision Int
+ assignedBy String
+ assignedAt DateTime @default(now())
+ acceptedAt DateTime?
+ closedAt DateTime?
+ reason String?
+ replacesMissionId String? @unique
+ events MissionEvent[]
+ @@index([riderId,assignedAt])
+ @@index([orderId,assignedAt])
+ @@index([status,assignedAt])
+ @@map("rider_missions")
+}
+model MissionEvent {
+ id String @id @default(uuid())
+ missionId String
+ mission RiderMission @relation(fields:[missionId],references:[id],onDelete:Restrict)
+ actorId String
+ requestId String
+ action String
+ revision Int
+ reason String?
+ createdAt DateTime @default(now())
+ @@unique([actorId,requestId])
+ @@unique([missionId,revision])
+ @@map("mission_events")
 }

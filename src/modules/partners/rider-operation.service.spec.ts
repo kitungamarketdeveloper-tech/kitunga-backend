@@ -5,7 +5,7 @@ describe('Rider operational permissions',()=>{
  function fixture(){
   const now=new Date(),p={firstName:'Jean',lastName:'K',commune:'Gombe',address:'A',latitude:0,longitude:0,vehicleType:'MOTORCYCLE',vehiclePlate:null,revision:2};
   const u={id:'r',role:'RIDER',active:true,phone:identity.phone,passwordHash:'hash',riderIdentity:{firstName:'Jean',lastName:'K',activatedAt:now},partnerProfiles:[p],riderOperation:{zone:'Gombe',available:false,currentMissionId:null,locationObservedAt:null,locationReceivedAt:null}};
-  const tx={$queryRaw:jest.fn().mockResolvedValue([]),user:{findFirst:jest.fn().mockResolvedValue(u),findUnique:jest.fn().mockResolvedValue({role:'ADMIN',active:true,superAdmin:false,permissions:[{permission:'riders.read'}]})},session:{findUnique:jest.fn().mockResolvedValue({userId:'r',revokedAt:null,expiresAt:new Date(now.getTime()+60000)})},kycRequest:{findFirst:jest.fn().mockResolvedValue({revision:2,status:'APPROVED',payoutVerified:false})},riderOperation:{update:jest.fn(),upsert:jest.fn()},accessAudit:{create:jest.fn()}};
+  const tx={$queryRaw:jest.fn().mockResolvedValue([]),user:{findFirst:jest.fn().mockResolvedValue(u),findUnique:jest.fn().mockResolvedValue({role:'ADMIN',active:true,superAdmin:false,permissions:[{permission:'riders.read'}]})},session:{findUnique:jest.fn().mockResolvedValue({userId:'r',revokedAt:null,expiresAt:new Date(now.getTime()+60000)})},kycRequest:{findFirst:jest.fn().mockResolvedValue({revision:2,status:'APPROVED',payoutVerified:false,policyVersion:2})},riderOperation:{update:jest.fn(),upsert:jest.fn()},accessAudit:{create:jest.fn()}};
   const db={$transaction:async(fn:(t:typeof tx)=>Promise<unknown>)=>fn(tx)};
   return {tx,u,svc:new RiderOperationService(db as unknown as PrismaService)};
  }

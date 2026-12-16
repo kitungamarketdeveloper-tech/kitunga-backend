@@ -18,7 +18,7 @@ export class RiderOperationService{
   const u=await tx.user.findFirst({where:{id,role:'RIDER'},include:{riderIdentity:true,riderOperation:true,partnerProfiles:{where:{role:'RIDER'},take:1}}});
   if(!u)throw new NotFoundException('Rider introuvable');
   const p=u.partnerProfiles[0],r=p?await tx.kycRequest.findFirst({where:{userId:id,role:'RIDER',revision:p.revision},orderBy:[{createdAt:'desc'},{id:'desc'}]}):null;
-  const kyc=effectiveKyc(p?.revision??0,r);
+  const kyc=effectiveKyc(p?.revision??0,r?.policyVersion===2?r:null);
   const profileComplete=riderProfileComplete(p)&&!!u.riderIdentity&&p.firstName===u.riderIdentity.firstName&&p.lastName===u.riderIdentity.lastName;
   return {u,p,kyc,profileComplete,activated:!!u.riderIdentity?.activatedAt&&!!u.passwordHash};
  }
@@ -73,9 +73,10 @@ export class RiderOperationService{
   await tx.accessAudit.create({data:{actorId,targetId:id,action:'RIDER_LOCATION_READ',details:{}}});
   return {location:{latitude:op.lastLatitude,longitude:op.lastLongitude,accuracy:op.lastAccuracy,observedAt:op.locationObservedAt,receivedAt:op.locationReceivedAt,fresh:locationFresh(op,new Date())}};
  });}
- async assertAssignableInTransaction(tx:Prisma.TransactionClient,id:string,zone:string){
-  await this.lock(tx);const s=await this.state(tx,id),ready=this.readiness(s,new Date());
-  if(!ready.assignable||!s.p||s.u.riderOperation?.zone!==zone)throw new ConflictException('Rider non éligible à cette affectation');
+ async assertAssignableInTransaction(tx:Prisma.TransactionClient,id:string,zone:string,missionId?:string){
+  await this.lock(tx);const s=await this.state(tx,id),op=s.u.riderOperation;
+  const ready=riderReadiness({active:s.u.active,activated:s.activated,profileComplete:s.profileComplete,kycStatus:s.kyc.status,op:op&&missionId&&op.currentMissionId===missionId?{...op,currentMissionId:null}:op},new Date());
+  if(!ready.assignable||!s.p||op?.zone!==zone||op.lastLatitude===null||op.lastLongitude===null||(missionId&&op.currentMissionId!==missionId))throw new ConflictException('Rider non éligible à cette affectation');
   return {riderId:id,zone,profileRevision:s.p.revision};
  }
 }

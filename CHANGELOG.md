@@ -1,3 +1,9 @@
+# 0.3.0-alpha.30 — Affectation des missions Rider
+
+- Registre des commandes prêtes, candidats KYC v2 disponibles et géolocalisés, affectation administrative et acceptation/refus Rider.
+- Révocation et réaffectation atomiques, unicité des missions actives, occupation synchronisée, historique immuable et confidentialité.
+- Garde PAID_ESCROW/READY maintenue ; tests unitaires et PostgreSQL de refus, éligibilité et isolation. CI #25 réussie ; nouvelle CI à confirmer.
+
 # 0.3.0-alpha.29 — Préparation Farmer
 
 - Statuts de préparation individuels, commandes à préparer, blocage motivé et reprise administrative ; historique append-only, révisions et rejeu idempotent.

@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.29 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.30 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -123,3 +123,6 @@ Voir [configuration et devis de livraison](docs/delivery-pricing.md). Aucun tari
 
 ### Préparation des commandes Farmer
 Voir [préparation](docs/order-preparation.md). Les transitions opérationnelles exigent PAID_ESCROW ; aucune route ne permet encore de confirmer un paiement.
+
+### Affectation des missions Rider
+Voir [missions](docs/rider-missions.md). Affectation manuelle, proximité PostGIS, occupation exclusive, acceptation et réaffectation atomiques. Paiement réel toujours requis.

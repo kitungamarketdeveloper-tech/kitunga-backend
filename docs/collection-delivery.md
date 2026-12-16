@@ -12,3 +12,5 @@ POST /api/v1/riders/me/missions/:id/journey {action:START_PICKUP|ARRIVE_PICKUP|A
 
 ## Migration et tests
 Correction de la syntaxe de la migration alpha.30 qui a échoué dans CI #26 : parenthèses autour du CASE dans le prédicat PL/pgSQL. Migration alpha.31 étend contraintes, index exclusifs, transitions, cohérence pointeur/événement et contrôle d'acteur des événements. Tests unitaires du parcours complet et des refus, PostgreSQL sur accès non autorisés et absence de création de mission non payée. Le parcours positif de bout en bout reste conditionné à l'intégration financière, pas de simulation de paiement en production. Pour une base où la migration alpha.30 aurait échoué, inspecter l'état réel et utiliser la procédure Prisma migrate resolve adaptée avant redéploiement ; ne pas réinitialiser des données réelles. CI à confirmer.
+
+Alpha.32 : positions GPS historiques par mission, lecture Market uniquement en livraison, WebSocket et estimation routière facultative OSRM ; voir mission-tracking.md. Le moteur de frais reste géodésique.

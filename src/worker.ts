@@ -37,9 +37,12 @@ async function main() {
     running = checkoutExpiry.expireBatch().then(()=>inventory.expireBatch()).then(() => undefined).catch(() => { console.error('Stock expiry sweep failed'); }).finally(() => { running = undefined; });
   };
   const timer = setInterval(sweep, 60_000);
+  let trackingRunning:Promise<unknown>|undefined;
+  const pruneTracking=()=>{if(trackingRunning)return;trackingRunning=db.$executeRaw`DELETE FROM mission_tracking_points WHERE id IN (SELECT id FROM mission_tracking_points WHERE "receivedAt" < CURRENT_TIMESTAMP-INTERVAL '30 days' ORDER BY "receivedAt" LIMIT 5000)`.catch(()=>console.error('Tracking retention sweep failed')).finally(()=>{trackingRunning=undefined;});};
+  const trackingTimer=setInterval(pruneTracking,60000);pruneTracking();
   sweep();
   let closing = false;
-  const close = async () => { if (closing) return; closing = true; try { clearInterval(timer);clearInterval(mediaTimer); await running;await mediaRunning;storage.onModuleDestroy(); await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
+  const close = async () => { if (closing) return; closing = true; try { clearInterval(timer);clearInterval(mediaTimer);clearInterval(trackingTimer);await trackingRunning; await running;await mediaRunning;storage.onModuleDestroy(); await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
   process.once('SIGTERM', () => void close());
   process.once('SIGINT', () => void close());
   await worker.waitUntilReady();

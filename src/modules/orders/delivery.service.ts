@@ -88,6 +88,7 @@ export class DeliveryService{
   if(c.deliveryQuote)return quoteView(c.deliveryQuote,false,checkoutStatus(c,new Date()),c.expiresAt);
   if(c.status!=='AWAITING_DELIVERY_QUOTE'||c.expiresAt<=new Date()||!c.holds.length||c.holds.some(h=>h.reservation.status!=='ACTIVE'||h.reservation.expiresAt<=new Date()))throw new ConflictException('Checkout ou réservations indisponibles');
   const legs=await this.legs(tx,id);if(!legs.length)throw new ConflictException('Aucune commande à livrer');
+  if(legs.some(l=>l.distanceMeters===null))throw new ConflictException('Coordonnées de collecte ou livraison manquantes');
   const snapshots:Prisma.InputJsonObject[]=[],fees:bigint[]=[];
   for(const l of legs){
    if(l.distanceMeters===null)throw new ConflictException('Coordonnées de collecte ou livraison manquantes');

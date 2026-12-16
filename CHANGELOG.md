@@ -1,3 +1,10 @@
+# 0.3.0-alpha.32 — Tracking GPS et ETA
+
+- Historique GPS par mission à partir des mises à jour existantes, rétention 30 jours, cache Redis court, API privées Market/Rider/Admin et Socket.IO.
+- Diffusion Market uniquement après départ vers destinataire, coordonnées arrondies ; vérification répétée session, rôle, propriété, statut financier et occupation.
+- Adaptateur OSRM configurable, délai borné, aucun itinéraire ni ETA fictif si moteur absent ou en échec.
+- Correction du contrôle déterministe des coordonnées du checkout multiproducteur (CI #27 : migrations et 238 tests unitaires réussis, 1 test PostgreSQL en échec). Nouvelle CI à vérifier.
+
 # 0.3.0-alpha.31 — Collecte et livraison
 
 - Cycle Rider jusqu'à AWAITING_OTP, transfert confirmé par Rider et Farmer, contrôles GPS, révisions et événements immuables.

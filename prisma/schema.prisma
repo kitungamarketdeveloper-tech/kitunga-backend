@@ -889,6 +889,7 @@ model RiderMission {
  reason String?
  replacesMissionId String? @unique
  events MissionEvent[]
+ trackingPoints MissionTrackingPoint[]
  @@index([riderId,assignedAt])
  @@index([orderId,assignedAt])
  @@index([status,assignedAt])
@@ -907,4 +908,18 @@ model MissionEvent {
  @@unique([actorId,requestId])
  @@unique([missionId,revision])
  @@map("mission_events")
+}
+
+model MissionTrackingPoint {
+ id BigInt @id @default(autoincrement())
+ missionId String
+ mission RiderMission @relation(fields:[missionId],references:[id],onDelete:Restrict)
+ latitude Float
+ longitude Float
+ accuracy Float?
+ observedAt DateTime
+ receivedAt DateTime
+ @@unique([missionId,observedAt])
+ @@index([receivedAt])
+ @@map("mission_tracking_points")
 }

@@ -30,11 +30,12 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 26 | Géolocalisation, lieux de collecte et livraison, distances PostGIS | Implémenté alpha.27, CI #23 réussie ; itinéraires routiers et ETA ultérieurs |
 | 27 | Zones et frais de livraison | Implémenté alpha.28, CI #24 réussie ; prix géodésique provisoire, paiement désactivé |
 | 28 | Préparation Farmer, incidents et historique | Implémenté alpha.29, CI #25 réussie ; activation conditionnée au séquestre réel (étapes 33–36) |
-| 29 | Affectation des missions Rider, proximité et réaffectation | Implémenté alpha.30, CI à vérifier ; activation conditionnée à PAID_ESCROW |
-| 30–32 | Collecte/livraison, tracking/ETA, OTP/incidents | À faire |
+| 29 | Affectation des missions Rider, proximité et réaffectation | Implémenté alpha.30, CI #26 : typecheck/tests OK, migration SQL corrigée alpha.31, CI à confirmer ; activation conditionnée à PAID_ESCROW |
+| 30 | Collecte et livraison, double confirmation, arrivée GPS | Implémenté alpha.31, CI à vérifier ; confirmation finale OTP et séquestre ultérieurs |
+| 31–32 | Tracking/ETA, OTP/incidents | À faire |
 | 33–40 | Ledger, wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
 | 41–45 | Litiges, avis, assistance, notifications, alertes | À faire |
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 30 collecte et livraison. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 31 tracking GPS, itinéraires et ETA. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

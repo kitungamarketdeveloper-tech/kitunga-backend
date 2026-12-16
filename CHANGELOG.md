@@ -1,3 +1,9 @@
+# 0.3.0-alpha.31 — Collecte et livraison
+
+- Cycle Rider jusqu'à AWAITING_OTP, transfert confirmé par Rider et Farmer, contrôles GPS, révisions et événements immuables.
+- Occupation maintenue jusqu'à confirmation finale ; révocation/réaffectation interdites dès déclaration de prise en charge. Vue Market/Farmer/Admin enrichie sans divulgation des coordonnées Rider.
+- Correction de syntaxe PL/pgSQL dans migration alpha.30 (CI #26 bloquée avant intégration PostgreSQL), tests de transitions et refus, nouvelle CI à confirmer.
+
 # 0.3.0-alpha.30 — Affectation des missions Rider
 
 - Registre des commandes prêtes, candidats KYC v2 disponibles et géolocalisés, affectation administrative et acceptation/refus Rider.

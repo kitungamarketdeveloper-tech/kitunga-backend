@@ -5,7 +5,7 @@ import { PrismaService } from '../../database/prisma.service';
 import type { AuthRequest } from '../auth/auth.guard';
 import { can,type Permission } from '../roles/permissions';
 import { RiderOperationService } from '../partners/rider-operation.service';
-import { ACTIVE_MISSION_STATES,missionEligible,nextMission } from './mission.policy';
+import { ACTIVE_MISSION_STATES,REVOCABLE_MISSION_STATES,missionEligible,nextMission,nextJourney,ARRIVAL_RADIUS_METERS,ARRIVAL_MAX_ACCURACY_METERS } from './mission.policy';
 import type { AssignMissionDto,MissionQuery,MissionRevisionDto } from './missions.dto';
 type Tx=Prisma.TransactionClient;
 type Identity=AuthRequest['identity'];
@@ -14,21 +14,21 @@ type Detail=Prisma.RiderMissionGetPayload<{include:typeof detailInclude}>;
 function detailView(m:Detail,admin:boolean){
  const {order,events,...mission}=m;
  const {checkout,pickupSnapshot,lines}=order;
- const showLocation=admin||(m.status==='ACCEPTED'&&missionEligible(checkout.status,order.preparation?.status));
+ const showLocation=admin||(m.status!=='ASSIGNED'&&ACTIVE_MISSION_STATES.includes(m.status)&&missionEligible(checkout.status,order.preparation?.status));
  return {...mission,orderReference:order.reference,checkoutId:order.checkoutId,paymentStatus:checkout.status,preparationStatus:order.preparation?.status??null,lines,events,
   ...(showLocation?{pickupSnapshot,deliverySnapshot:checkout.deliverySnapshot}:{}),pickupAllowed:m.status==='ACCEPTED'&&missionEligible(checkout.status,order.preparation?.status)};
 }
 @Injectable()
 export class MissionsService{
  constructor(private readonly db:PrismaService,private readonly riders:RiderOperationService){}
- private async principal(tx:Tx,i:Identity,role:'ADMIN'|'RIDER',permission?:Permission){
+ private async principal(tx:Tx,i:Identity,role:'ADMIN'|'RIDER'|'FARMER',permission?:Permission){
   if(i.role!==role)throw new ForbiddenException();
   const s=await tx.session.findUnique({where:{id:i.sessionId},include:{user:{include:{permissions:true,riderIdentity:true}}}});
   if(!s||s.userId!==i.userId||s.revokedAt||s.expiresAt<=new Date()||!s.user.active||s.user.role!==role)throw new UnauthorizedException();
   if(role==='ADMIN'&&(!s.mfaVerifiedAt||!permission||!can(s.user,permission)))throw new ForbiddenException();
   if(role==='RIDER'&&(!s.user.riderIdentity?.activatedAt||!s.user.passwordHash))throw new UnauthorizedException();
  }
- private async locked<T>(i:Identity,role:'ADMIN'|'RIDER',permission:Permission|undefined,fn:(tx:Tx)=>Promise<T>){
+ private async locked<T>(i:Identity,role:'ADMIN'|'RIDER'|'FARMER',permission:Permission|undefined,fn:(tx:Tx)=>Promise<T>){
   return this.db.$transaction(async tx=>{
    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('kitunga:access-admin',0))`;
    await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${'session:'+i.sessionId},0))`;
@@ -103,6 +103,7 @@ export class MissionsService{
    }
    const {zone}=await this.readyOrder(tx,id);
    const active=await tx.riderMission.findFirst({where:{orderId:id,status:{in:ACTIVE_MISSION_STATES}}});
+   if(active&&!REVOCABLE_MISSION_STATES.includes(active.status))throw new ConflictException('Transfert de marchandises engagé : réaffectation interdite');
    if(active&&(!d.replacesMissionId||active.id!==d.replacesMissionId||active.riderId===d.riderId))throw new ConflictException('Mission active ou réaffectation obsolète');
    if(!active&&d.replacesMissionId)throw new ConflictException('Mission à remplacer absente');
    const eligibility=await this.riders.assertAssignableInTransaction(tx,d.riderId,zone);
@@ -136,6 +137,45 @@ export class MissionsService{
    }
    return {...await this.release(tx,m,i.userId,d.requestId,d.action,reason!),replayed:false};
   });
+ }
+ journey(i:Identity,id:string,d:MissionRevisionDto&{action:string},farmer=false){
+  return this.locked(i,farmer?'FARMER':'RIDER',undefined,async tx=>{
+   const m=await tx.riderMission.findFirst({where:{id,...(farmer?{order:{farmerId:i.userId}}:{riderId:i.userId})},include:{order:{include:{preparation:true,checkout:{select:{status:true}}}}}});
+   if(!m)throw new NotFoundException();
+   const prior=await tx.missionEvent.findUnique({where:{actorId_requestId:{actorId:i.userId,requestId:d.requestId}}});
+   if(prior){
+    if(prior.missionId!==id||prior.action!==d.action||prior.revision!==d.expectedRevision+1)throw new ConflictException('Référence de mission déjà utilisée');
+    const {order,...safe}=m;return {...safe,replayed:true};
+   }
+   if(m.revision!==d.expectedRevision||m.revision>=2000000000)throw new ConflictException('Révision de mission obsolète');
+   if(!missionEligible(m.order.checkout.status,m.order.preparation?.status))throw new ConflictException('Commande payée en séquestre et prête requise');
+   let status:string;try{status=nextJourney(m.status,d.action,i.role);}catch{throw new ConflictException('Transition de collecte/livraison non autorisée');}
+   const op=await tx.riderOperation.findUnique({where:{userId:m.riderId},include:{user:{select:{active:true,role:true}}}});
+   if(!op||op.currentMissionId!==id||!op.user.active||op.user.role!=='RIDER')throw new ConflictException('Rider ou occupation non conforme');
+   // Revalidate the same rider/profile before pickup, even when declared off duty while occupied.
+   if(['START_PICKUP','ARRIVE_PICKUP','ACK_PICKUP','CONFIRM_HANDOVER'].includes(d.action)){
+    const eligibility=await this.riders.assertAssignableInTransaction(tx,m.riderId,m.zoneCode,m.id);
+    if(eligibility.profileRevision!==m.profileRevision)throw new ConflictException('Profil Rider modifié');
+   }
+   if(['ARRIVE_PICKUP','ACK_PICKUP','CONFIRM_HANDOVER','ARRIVE_DELIVERY'].includes(d.action)){
+    const [point]=await tx.$queryRaw<{near:boolean}[]>`SELECT ST_DWithin(kitunga_geography(op."lastLongitude",op."lastLatitude"),
+     kitunga_snapshot_geography(CASE WHEN ${d.action}='ARRIVE_DELIVERY' THEN c."deliverySnapshot" ELSE o."pickupSnapshot" END),${ARRIVAL_RADIUS_METERS}::double precision,true) AS near
+     FROM rider_operations op JOIN farmer_orders o ON o.id=${m.orderId} JOIN checkouts c ON c.id=o."checkoutId"
+     WHERE op."userId"=${m.riderId} AND op."locationObservedAt">=CURRENT_TIMESTAMP-INTERVAL '5 minutes'
+     AND op."locationObservedAt"<=CURRENT_TIMESTAMP+INTERVAL '15 seconds' AND op."locationReceivedAt">=CURRENT_TIMESTAMP-INTERVAL '5 minutes'
+     AND op."lastAccuracy" IS NOT NULL AND op."lastAccuracy"<=${ARRIVAL_MAX_ACCURACY_METERS}`;
+    if(!point?.near)throw new ConflictException('Position GPS récente et précise à proximité requise');
+   }
+   const saved=await tx.riderMission.update({where:{id},data:{status,revision:{increment:1}}});
+   await this.event(tx,saved,i.userId,d.requestId,d.action,null);
+   return {...saved,replayed:false};
+  });
+ }
+ async farmerJourney(i:Identity,orderId:string,d:MissionRevisionDto&{missionId:string}){
+  // The mutation rechecks ownership and mission identity inside its transaction.
+  const m=await this.db.riderMission.findFirst({where:{id:d.missionId,orderId,order:{farmerId:i.userId}},select:{id:true}});
+  if(!m)throw new NotFoundException();
+  return this.journey(i,m.id,{...d,action:'CONFIRM_HANDOVER'},true);
  }
  async list(i:Identity,q:MissionQuery,admin=false){
   return this.db.$transaction(async tx=>{

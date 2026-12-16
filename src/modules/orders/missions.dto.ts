@@ -1,7 +1,7 @@
 import { ApiProperty,ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn,IsInt,IsOptional,IsString,IsUUID,Max,MaxLength,Min,MinLength } from 'class-validator';
-import { MISSION_STATES } from './mission.policy';
+import { MISSION_STATES,JOURNEY_ACTIONS } from './mission.policy';
 export class MissionQuery{
  @ApiPropertyOptional() @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(100000) page=1;
  @ApiPropertyOptional() @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(100) limit=20;
@@ -26,4 +26,11 @@ export class RiderMissionDecisionDto extends MissionRevisionDto{
 }
 export class RevokeMissionDto extends MissionRevisionDto{
  @ApiProperty() @IsString() @MinLength(5) @MaxLength(500) reason!:string;
+}
+
+export class JourneyDto extends MissionRevisionDto{
+ @ApiProperty({enum:[...JOURNEY_ACTIONS]}) @IsIn([...JOURNEY_ACTIONS]) action!:typeof JOURNEY_ACTIONS[number];
+}
+export class HandoverDto extends MissionRevisionDto{
+ @ApiProperty() @IsUUID() missionId!:string;
 }

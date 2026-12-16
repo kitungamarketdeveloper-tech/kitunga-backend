@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { AuthRequest } from '../auth/auth.guard';
 import { can } from '../roles/permissions';
+import { ACTIVE_MISSION_STATES } from './mission.policy';
 import { nextPreparation,preparationStatus,preparationView,type PreparationAction } from './preparation.policy';
 type Tx=Prisma.TransactionClient;
 type Identity=AuthRequest['identity'];
@@ -41,7 +42,7 @@ export class PreparationService{
     if(previous.actorId!==i.userId||previous.action!==d.action||previous.reason!==reason||previous.revision!==d.expectedRevision+1)throw new ConflictException('Référence de préparation déjà utilisée');
     return {orderId:id,...preparationView(o.checkout.status,current,true),replayed:true,eventRevision:previous.revision};
    }
-   if(await tx.riderMission.findFirst({where:{orderId:id,status:{in:['ASSIGNED','ACCEPTED']}},select:{id:true}}))throw new ConflictException('Mission active : contacter l’administration pour révocation');
+   if(await tx.riderMission.findFirst({where:{orderId:id,status:{in:ACTIVE_MISSION_STATES}},select:{id:true}}))throw new ConflictException('Mission active : contacter l’administration pour révocation');
    const revision=current?.revision??0;
    if(revision!==d.expectedRevision||revision>=2000000000)throw new ConflictException('Révision de préparation obsolète');
    const status=preparationStatus(o.checkout.status,current);

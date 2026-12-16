@@ -71,7 +71,7 @@ BEGIN
  IF TG_TABLE_NAME='rider_missions' THEN SELECT * INTO m FROM "rider_missions" WHERE id=NEW.id;
  ELSE SELECT * INTO m FROM "rider_missions" WHERE id=NEW."missionId"; END IF;
  SELECT action INTO action_value FROM "mission_events" WHERE "missionId"=m.id AND revision=m.revision;
- IF action_value IS DISTINCT FROM CASE m.status WHEN 'ASSIGNED' THEN 'ASSIGN' WHEN 'ACCEPTED' THEN 'ACCEPT' WHEN 'REJECTED' THEN 'REJECT' ELSE 'REVOKE' END THEN RAISE EXCEPTION 'Mission event mismatch'; END IF;
+ IF action_value IS DISTINCT FROM (CASE m.status WHEN 'ASSIGNED' THEN 'ASSIGN' WHEN 'ACCEPTED' THEN 'ACCEPT' WHEN 'REJECTED' THEN 'REJECT' ELSE 'REVOKE' END) THEN RAISE EXCEPTION 'Mission event mismatch'; END IF;
  RETURN NULL;
 END; $$;
 CREATE CONSTRAINT TRIGGER mission_event_consistency AFTER INSERT OR UPDATE ON "rider_missions" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION verify_mission_event();

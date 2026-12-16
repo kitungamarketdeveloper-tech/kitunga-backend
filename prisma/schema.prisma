@@ -1430,3 +1430,18 @@ model Notification {
   @@index([recipientId,readAt,createdAt,id], map:"notification_unread_idx")
   @@map("notifications")
 }
+
+model AdminAlert {
+  id String @id @default(dbgenerated("gen_random_uuid()::text"))
+  source String
+  sourceId String
+  priority Int
+  status String @default("OPEN")
+  createdAt DateTime
+  acknowledgedAt DateTime?
+  acknowledgedBy String?
+  closedAt DateTime?
+  @@unique([source,sourceId], map:"admin_alert_source_key")
+  @@index([source,status,priority,createdAt,id], map:"admin_alert_queue_idx")
+  @@map("admin_alerts")
+}

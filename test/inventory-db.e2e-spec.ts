@@ -1,3 +1,5 @@
+import { AlertsService } from '../src/modules/alerts/alerts.service';
+import { DisputesService } from '../src/modules/disputes/disputes.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 import { SupportService } from '../src/modules/support/support.service';
 import { ReconciliationService } from '../src/modules/reconciliation/reconciliation.service';
@@ -775,10 +777,55 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const full=await reconciler.importStatement(ai,{...statement,complete:true,sourceReference:randomUUID()});
   expect((await reconciler.findings(ai,{page:1,limit:100},full.id)).items.some(x=>x.code==='MISSING_FROM_STATEMENT')).toBe(true);
   const finding=findings.items[0];
+  const alerts = new AlertsService(db);
+  const page = { page: 1, limit: 100 };
+  const incident = await db.missionIncident.findFirstOrThrow({ where: { missionId: mid, kind: 'OTP_LOCKED' } });
+  const incidents = await alerts.list(ai, { ...page, source: 'INCIDENT', priority: 1 });
+  expect(incidents.items.some(row => row.sourceId === incident.id)).toBe(true);
+  await expect(alerts.summary(a.i)).rejects.toThrow();
+  const agent = await db.user.create({ data: {
+    phone: '+2438' + String(Math.floor(Math.random()*100000000)).padStart(8,'0'),
+    pinHash: 'ci-only', role: 'ADMIN',
+    permissions: { create: ['alerts.read','reconciliation.read','disputes.approve'].map(permission => ({ permission })) },
+  } });
+  const agentSession = await db.session.create({ data: { userId: agent.id, expiresAt: new Date(Date.now()+600000) } });
+  const actor = { role: 'ADMIN', userId: agent.id, sessionId: agentSession.id, phone: agent.phone };
+  await expect(alerts.list(actor, page)).rejects.toThrow();
+  await db.session.update({ where: { id: agentSession.id }, data: { mfaVerifiedAt: new Date() } });
+  await expect(alerts.list(actor, { ...page, source: 'INCIDENT' })).rejects.toThrow();
+  const visible = await alerts.list(actor, page);
+  expect(visible.items.every(row => row.source === 'RECONCILIATION')).toBe(true);
+  expect((await alerts.summary(actor)).every(row => row.source === 'RECONCILIATION')).toBe(true);
+  const matching = visible.items.filter(row => row.sourceId === finding.id);
+  expect(matching).toHaveLength(1);
+  const alertId = matching[0].id;
+  await expect(alerts.acknowledge(actor, alertId)).rejects.toThrow();
+  await db.userPermission.create({ data: { userId: agent.id, permission: 'alerts.acknowledge' } });
+  await expect(alerts.acknowledge(actor, incidents.items[0].id)).rejects.toThrow();
+  const claims = await Promise.allSettled([alerts.acknowledge(ai, alertId), alerts.acknowledge(actor, alertId)]);
+  expect(claims.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+  const winner = claims[0].status === 'fulfilled' ? ai : actor;
+  const claimed = await alerts.acknowledge(winner, alertId);
+  expect(claimed).toMatchObject({ status: 'ACKNOWLEDGED', acknowledgedBy: winner.userId });
+  expect(await db.reconciliationReview.count({ where: { findingId: finding.id } })).toBe(0);
   await reconciler.review(ai,finding.id,'Examiné sans ajustement des fonds');
   expect((await reconciler.findings(ai,{page:1,limit:20,review:'OPEN'},report.id)).total).toBe(1);
   await expect(db.reconciliationFinding.update({where:{id:finding.id},data:{code:'STATUS_MISMATCH'}})).rejects.toThrow();
   await expect(reconciler.runs(a.i,{page:1,limit:20})).rejects.toThrow();
+  await expect(alerts.acknowledge(winner, alertId)).rejects.toThrow();
+  expect((await alerts.list(actor, { ...page, status: 'CLOSED' })).items).toContainEqual(
+    expect.objectContaining({ id: alertId, acknowledgedBy: winner.userId, closedAt: expect.any(Date) }),
+  );
+  const disputes = new DisputesService(db, ledger);
+  const dispute = await disputes.open(c.i, oid, 'Contrôle du dossier de livraison');
+  expect((await alerts.list(ai, { ...page, source: 'DISPUTE' })).items).toContainEqual(
+    expect.objectContaining({ sourceId: dispute.id, priority: 1, status: 'OPEN' }),
+  );
+  await disputes.propose(ai, dispute.id, 'DISMISS', 'Clôture de contrôle sans opération financière');
+  await disputes.approve(actor, dispute.id);
+  expect((await alerts.list(ai, { ...page, source: 'DISPUTE', status: 'CLOSED' })).items).toContainEqual(
+    expect.objectContaining({ sourceId: dispute.id, status: 'CLOSED' }),
+  );
   const control=await reconciler.controls(ai);
   expect(control.controls.find(x=>x.code==='LEDGER_PROJECTION_MISMATCH')?.count).toBe('0');
   expect(await db.ledgerJournal.count()).toBe(before);

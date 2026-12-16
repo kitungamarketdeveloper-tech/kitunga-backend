@@ -1,3 +1,8 @@
+# 0.3.0-alpha.46 — Alertes administratives
+
+- Registre des incidents, litiges et écarts de rapprochement avec reprise des dossiers ouverts.
+- Prise en charge exclusive, synthèse filtrée selon les permissions et clôture pilotée par le dossier source.
+
 # 0.3.0-alpha.45 — Notifications internes
 
 - Boîte personnelle, pagination par curseur, compteur et suivi des lectures.

@@ -1,3 +1,8 @@
+# 0.3.0-alpha.41 — Règlements Rider
+
+- Enregistrement atomique des règlements externes documentés, par Rider et devise, avec prévention des doubles règlements.
+- CI #36 réussie ; nouvelle CI à vérifier.
+
 # 0.3.0-alpha.40 — Rémunérations Rider
 
 - Forfaits versionnés USD/CDF, acquisition comptable sur preuve OTP et séquestre libéré, historique Rider.

@@ -1300,3 +1300,29 @@ model RiderEarning {
  @@index([riderId,earnedAt])
  @@map("rider_earnings")
 }
+
+model RiderSettlement {
+ id String @id @default(uuid())
+ riderId String
+ currency String
+ amount BigInt
+ requestId String @unique
+ reference String
+ method String
+ proofReference String
+ paidAt DateTime
+ recordedBy String
+ journalId String @unique
+ createdAt DateTime @default(now())
+ lines RiderSettlementLine[]
+ @@unique([method,reference])
+ @@index([riderId,createdAt])
+ @@map("rider_settlements")
+}
+model RiderSettlementLine {
+ missionId String @id
+ settlementId String
+ settlement RiderSettlement @relation(fields:[settlementId],references:[id],onDelete:Restrict)
+ @@index([settlementId])
+ @@map("rider_settlement_lines")
+}

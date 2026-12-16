@@ -41,9 +41,9 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 37 | Retraits Farmer, PIN, réservations et remboursements de captures tardives | Implémenté alpha.38, CI #34 réussie ; adaptateur mock uniquement, litiges et remboursements après allocation à l'étape 41 |
 | 38 | Rapprochement PSP, relevés normalisés, contrôles et interrogations périodiques | Implémenté alpha.39, CI #35 échec du scellement ; correctif alpha.40 à vérifier ; connecteur de relevés commercial et rapprochement bancaire restant |
 | 39 | Forfaits Rider et acquisition comptable | Implémenté alpha.40, CI à vérifier |
-| 40 | Règlement Rider | À faire |
+| 40 | Règlement Rider documenté | Implémenté alpha.41, CI à vérifier |
 | 41–45 | Litiges, avis, assistance, notifications, alertes | À faire |
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 40 règlement Rider. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 41 litiges. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

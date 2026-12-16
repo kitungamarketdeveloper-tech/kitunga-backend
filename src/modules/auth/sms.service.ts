@@ -9,9 +9,9 @@ export function twilioConfig(env:NodeJS.ProcessEnv){
  if(!!service===!!from|| (service&&!/^MG[0-9a-fA-F]{32}$/.test(service)) || (from&&!/^\+[1-9]\d{6,14}$/.test(from)))throw new Error('Configure one Twilio Messaging Service SID or sender number');
  return {accountSid,username:apiKey||accountSid,password:apiSecret||authToken,service,from};
 }
-export async function sendTwilioOtp(cfg:ReturnType<typeof twilioConfig>,phone:string,otp:string){
+export async function sendTwilioOtp(cfg:ReturnType<typeof twilioConfig>,phone:string,otp:string,deliveryReference?:string){
  if(!/^\+243[1-9]\d{8}$/.test(phone)||!/^\d{4}$/.test(otp))throw new ServiceUnavailableException('SMS invalide');
- const body=new URLSearchParams({To:phone,Body:'Kitunga Market : votre code de verification est '+otp+'. Valable 5 minutes. Ne le communiquez a personne.',ValidityPeriod:'300'});
+ const body=new URLSearchParams({To:phone,Body:deliveryReference?'Kitunga Market : code de remise '+otp+' pour '+deliveryReference+'. Valable 5 minutes. Communiquez-le au Rider uniquement apres reception complete des marchandises.':'Kitunga Market : votre code de verification est '+otp+'. Valable 5 minutes. Ne le communiquez a personne.',ValidityPeriod:'300'});
  if(cfg.service)body.set('MessagingServiceSid',cfg.service);else body.set('From',cfg.from);
  try{
   const res=await fetch('https://api.twilio.com/2010-04-01/Accounts/'+cfg.accountSid+'/Messages.json',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(cfg.username+':'+cfg.password).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},body,signal:AbortSignal.timeout(10000)});

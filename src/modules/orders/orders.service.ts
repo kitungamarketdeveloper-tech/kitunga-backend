@@ -17,7 +17,7 @@ import type { FarmerOrderQueryDto } from './preparation.dto';
 import type { CheckoutDto,OrderQueryDto } from './checkout.dto';
 type Tx=Prisma.TransactionClient;
 type Identity=AuthRequest['identity'];
-const include={orders:{orderBy:{reference:'asc'},include:{missions:{where:{status:{in:ACTIVE_MISSION_STATES}},select:{id:true,reference:true,status:true,revision:true},take:1},preparation:true,lines:{orderBy:{id:'asc'}}}}} satisfies Prisma.CheckoutInclude;
+const include={orders:{orderBy:{reference:'asc'},include:{missions:{where:{status:{in:[...ACTIVE_MISSION_STATES,'DELIVERED']}},select:{id:true,reference:true,status:true,revision:true},take:1},preparation:true,lines:{orderBy:{id:'asc'}}}}} satisfies Prisma.CheckoutInclude;
 type Batch=Prisma.CheckoutGetPayload<{include:typeof include}>;
 type Order=Batch['orders'][number];
 function lineView(l:Order['lines'][number]){return {...l,unitAmount:l.unitAmount.toString(),totalAmount:l.totalAmount.toString()};}
@@ -108,14 +108,14 @@ export class OrdersService{
    const prep=q.preparationStatus;
    const preparationFilter:Prisma.FarmerOrderWhereInput=!prep?{}:prep==='WAITING_PAYMENT'?{preparation:{is:null},checkout:{status:{not:'PAID_ESCROW'}}}:prep==='PENDING'?{preparation:{is:null},checkout:{status:'PAID_ESCROW'}}:{preparation:{is:{status:prep}}};
    const where:Prisma.FarmerOrderWhereInput={farmerId:i.userId,AND:[{checkout:{status:q.status}},preparationFilter],...(q.reference?{reference:{contains:q.reference,mode:'insensitive'}}:{})};
-   const [rows,total]=await Promise.all([tx.farmerOrder.findMany({where,include:{missions:{where:{status:{in:ACTIVE_MISSION_STATES}},select:{id:true,reference:true,status:true,revision:true},take:1},preparation:true,lines:{orderBy:{id:'asc'}},checkout:{select:{status:true,expiresAt:true,currency:true,segment:true}}},orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(q.page-1)*q.limit,take:q.limit}),tx.farmerOrder.count({where})]);
+   const [rows,total]=await Promise.all([tx.farmerOrder.findMany({where,include:{missions:{where:{status:{in:[...ACTIVE_MISSION_STATES,'DELIVERED']}},select:{id:true,reference:true,status:true,revision:true},take:1},preparation:true,lines:{orderBy:{id:'asc'}},checkout:{select:{status:true,expiresAt:true,currency:true,segment:true}}},orderBy:[{createdAt:'desc'},{id:'desc'}],skip:(q.page-1)*q.limit,take:q.limit}),tx.farmerOrder.count({where})]);
    return {items:rows.map(({checkout,...o})=>({...orderView(o,'FARMER',checkout.status),...checkout,status:checkoutStatus(checkout,new Date()),preparationAllowed:preparationView(checkout.status,o.preparation,true).preparationAllowed})),total,page:q.page,limit:q.limit};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
  }
  async farmerDetail(i:Identity,id:string){
   return this.db.$transaction(async tx=>{
    await this.principal(tx,i,'FARMER');
-   const row=await tx.farmerOrder.findFirst({where:{id,farmerId:i.userId},include:{missions:{where:{status:{in:ACTIVE_MISSION_STATES}},select:{id:true,reference:true,status:true,revision:true},take:1},preparation:true,lines:{orderBy:{id:'asc'}},checkout:{select:{status:true,expiresAt:true,currency:true,segment:true}}}});if(!row)throw new NotFoundException();
+   const row=await tx.farmerOrder.findFirst({where:{id,farmerId:i.userId},include:{missions:{where:{status:{in:[...ACTIVE_MISSION_STATES,'DELIVERED']}},select:{id:true,reference:true,status:true,revision:true},take:1},preparation:true,lines:{orderBy:{id:'asc'}},checkout:{select:{status:true,expiresAt:true,currency:true,segment:true}}}});if(!row)throw new NotFoundException();
    const {checkout,...o}=row;return {...orderView(o,'FARMER',checkout.status),...checkout,status:checkoutStatus(checkout,new Date()),preparationAllowed:preparationView(checkout.status,o.preparation,true).preparationAllowed};
   });
  }

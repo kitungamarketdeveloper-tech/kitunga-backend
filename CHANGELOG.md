@@ -1,3 +1,9 @@
+# 0.3.0-alpha.33 — Confirmation OTP et incidents
+
+- OTP de remise SMS 4 chiffres au destinataire historique, HMAC, expiration, renvois bornés et cinq tentatives cumulées ; verrouillage sans contournement administratif.
+- Preuve de livraison, clôture DELIVERED et libération atomique du Rider, interdiction d'une nouvelle affectation. Incidents opérationnels et résolution motivée hors verrou OTP.
+- Aucun paiement ni mouvement financier ajouté. CI #28 réussie, nouvelle CI à confirmer.
+
 # 0.3.0-alpha.32 — Tracking GPS et ETA
 
 - Historique GPS par mission à partir des mises à jour existantes, rétention 30 jours, cache Redis court, API privées Market/Rider/Admin et Socket.IO.

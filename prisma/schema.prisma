@@ -890,6 +890,10 @@ model RiderMission {
  replacesMissionId String? @unique
  events MissionEvent[]
  trackingPoints MissionTrackingPoint[]
+ otpIssues DeliveryOtpIssue[]
+ otpAttempts DeliveryOtpAttempt[]
+ deliveryProof DeliveryProof?
+ incidents MissionIncident[]
  @@index([riderId,assignedAt])
  @@index([orderId,assignedAt])
  @@index([status,assignedAt])
@@ -922,4 +926,62 @@ model MissionTrackingPoint {
  @@unique([missionId,observedAt])
  @@index([receivedAt])
  @@map("mission_tracking_points")
+}
+
+model DeliveryOtpIssue {
+ id String @id @default(uuid())
+ missionId String
+ mission RiderMission @relation(fields:[missionId],references:[id],onDelete:Restrict)
+ actorId String
+ requestId String
+ state String
+ otpHash String?
+ expiresAt DateTime
+ createdAt DateTime @default(now())
+ sentAt DateTime?
+ attempts DeliveryOtpAttempt[]
+ @@unique([actorId,requestId])
+ @@index([missionId,createdAt])
+ @@map("delivery_otp_issues")
+}
+model DeliveryOtpAttempt {
+ id String @id @default(uuid())
+ missionId String
+ mission RiderMission @relation(fields:[missionId],references:[id],onDelete:Restrict)
+ issueId String
+ issue DeliveryOtpIssue @relation(fields:[issueId],references:[id],onDelete:Restrict)
+ actorId String
+ requestId String
+ outcome String
+ createdAt DateTime @default(now())
+ proof DeliveryProof?
+ @@unique([actorId,requestId])
+ @@index([missionId,createdAt])
+ @@map("delivery_otp_attempts")
+}
+model DeliveryProof {
+ missionId String @id
+ mission RiderMission @relation(fields:[missionId],references:[id],onDelete:Restrict)
+ attemptId String @unique
+ attempt DeliveryOtpAttempt @relation(fields:[attemptId],references:[id],onDelete:Restrict)
+ verifiedBy String
+ verifiedAt DateTime @default(now())
+ @@map("delivery_proofs")
+}
+model MissionIncident {
+ id String @id @default(uuid())
+ missionId String
+ mission RiderMission @relation(fields:[missionId],references:[id],onDelete:Restrict)
+ actorId String
+ requestId String
+ kind String
+ reason String
+ createdAt DateTime @default(now())
+ resolvedAt DateTime?
+ resolvedBy String?
+ resolution String?
+ @@unique([actorId,requestId])
+ @@index([missionId,createdAt])
+ @@index([resolvedAt,createdAt])
+ @@map("mission_incidents")
 }

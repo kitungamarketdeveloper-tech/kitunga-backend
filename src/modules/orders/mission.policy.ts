@@ -1,6 +1,6 @@
 export const REVOCABLE_MISSION_STATES=['ASSIGNED','ACCEPTED','EN_ROUTE_PICKUP','AT_PICKUP'];
 export const ACTIVE_MISSION_STATES=[...REVOCABLE_MISSION_STATES,'PICKUP_ACKNOWLEDGED','COLLECTED','IN_TRANSIT','AWAITING_OTP'];
-export const MISSION_STATES=[...ACTIVE_MISSION_STATES,'REJECTED','REVOKED'];
+export const MISSION_STATES=[...ACTIVE_MISSION_STATES,'REJECTED','REVOKED','DELIVERED'];
 export const JOURNEY_ACTIONS=['START_PICKUP','ARRIVE_PICKUP','ACK_PICKUP','START_DELIVERY','ARRIVE_DELIVERY'] as const;
 export function missionEligible(payment:string,preparation?:string|null){return payment==='PAID_ESCROW'&&preparation==='READY';}
 export function nextMission(status:string,action:string,role:string,reason?:string|null){

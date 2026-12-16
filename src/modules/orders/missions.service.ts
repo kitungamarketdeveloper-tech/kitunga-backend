@@ -38,6 +38,7 @@ export class MissionsService{
  private async readyOrder(tx:Tx,id:string){
   const o=await tx.farmerOrder.findUnique({where:{id},include:{preparation:true,checkout:{select:{status:true}},farmer:{select:{active:true,role:true,partnerProfiles:{where:{role:'FARMER'},select:{catalogEligible:true}}}}}});
   if(!o)throw new NotFoundException();
+  if(await tx.riderMission.findFirst({where:{orderId:id,status:'DELIVERED'},select:{id:true}}))throw new ConflictException('Commande déjà livrée');
   if(!missionEligible(o.checkout.status,o.preparation?.status))throw new ConflictException('Commande payée en séquestre et prête requise');
   if(!o.farmer.active||o.farmer.role!=='FARMER'||!o.farmer.partnerProfiles[0]?.catalogEligible)throw new ConflictException('Producteur non conforme');
   const [zone]=await tx.$queryRaw<{code:string}[]>`SELECT z.code FROM delivery_zones z JOIN farmer_orders o ON o.id=${id}
@@ -75,7 +76,7 @@ export class MissionsService{
  async ready(i:Identity,q:MissionQuery){
   return this.db.$transaction(async tx=>{
    await this.principal(tx,i,'ADMIN','missions.read');
-   const where:Prisma.FarmerOrderWhereInput={checkout:{status:'PAID_ESCROW'},preparation:{is:{status:'READY'}},missions:{none:{status:{in:ACTIVE_MISSION_STATES}}}};
+   const where:Prisma.FarmerOrderWhereInput={checkout:{status:'PAID_ESCROW'},preparation:{is:{status:'READY'}},missions:{none:{status:{in:[...ACTIVE_MISSION_STATES,'DELIVERED']}}}};
    const [rows,total]=await Promise.all([tx.farmerOrder.findMany({where,select:{id:true,reference:true,farmerId:true,checkoutId:true,preparation:{select:{readyAt:true}}},orderBy:[{createdAt:'asc'},{id:'asc'}],skip:(q.page-1)*q.limit,take:q.limit}),tx.farmerOrder.count({where})]);
    return {items:rows,total,page:q.page,limit:q.limit};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
@@ -85,6 +86,7 @@ export class MissionsService{
   await tx.accessAudit.create({data:{actorId,targetId:m.riderId,action:'MISSION_'+action,details:{missionId:m.id,orderId:m.orderId,revision:m.revision,reason}}});
  }
  private async release(tx:Tx,m:RiderMission,actor:string,requestId:string,action:'REJECT'|'REVOKE',reason:string){
+  if(await tx.missionIncident.findFirst({where:{missionId:m.id,resolvedAt:null}}))throw new ConflictException('Incident non résolu');
   const status=nextMission(m.status,action,action==='REVOKE'?'ADMIN':'RIDER',reason);
   const saved=await tx.riderMission.update({where:{id:m.id},data:{status,revision:{increment:1},reason,closedAt:new Date()}});
   const changed=await tx.riderOperation.updateMany({where:{userId:m.riderId,currentMissionId:m.id},data:{currentMissionId:null}});
@@ -125,6 +127,7 @@ export class MissionsService{
     if(prior.missionId!==id||prior.action!==d.action||prior.reason!==reason||prior.revision!==d.expectedRevision+1)throw new ConflictException('Référence de mission déjà utilisée');
     return {...m,replayed:true};
    }
+   if(await tx.missionIncident.findFirst({where:{missionId:id,resolvedAt:null}}))throw new ConflictException('Incident non résolu');
    if(m.revision!==d.expectedRevision)throw new ConflictException('Révision de mission obsolète');
    try{nextMission(m.status,d.action,i.role,reason);}catch{throw new ConflictException('Transition de mission non autorisée ou motif invalide');}
    if(d.action==='ACCEPT'){
@@ -147,6 +150,7 @@ export class MissionsService{
     if(prior.missionId!==id||prior.action!==d.action||prior.revision!==d.expectedRevision+1)throw new ConflictException('Référence de mission déjà utilisée');
     const {order,...safe}=m;return {...safe,replayed:true};
    }
+   if(await tx.missionIncident.findFirst({where:{missionId:id,resolvedAt:null}}))throw new ConflictException('Incident non résolu');
    if(m.revision!==d.expectedRevision||m.revision>=2000000000)throw new ConflictException('Révision de mission obsolète');
    if(!missionEligible(m.order.checkout.status,m.order.preparation?.status))throw new ConflictException('Commande payée en séquestre et prête requise');
    let status:string;try{status=nextJourney(m.status,d.action,i.role);}catch{throw new ConflictException('Transition de collecte/livraison non autorisée');}

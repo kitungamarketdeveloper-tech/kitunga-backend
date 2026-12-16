@@ -1,3 +1,4 @@
+import { accessMatrix, adminSessions } from './security-view';
 import { publicDetails } from '../audit/audit.policy';
 import { Injectable, ForbiddenException, NotFoundException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -17,6 +18,8 @@ const pending:Prisma.UserWhereInput={OR:[{role:'FARMER',passwordHash:null},{role
 @Injectable()
 export class UsersService {
   constructor(private readonly db:PrismaService){}
+  matrix(i:AuthRequest["identity"]){return accessMatrix(this.db,i);}
+  adminSessions(i:AuthRequest["identity"],q:SessionQueryDto){return adminSessions(this.db,i,q);}
   async list(q:ListUsersDto){
     const s=q.search,contains=s?{contains:s,mode:'insensitive' as const}:undefined;
     const filters:Prisma.UserWhereInput[]=[];

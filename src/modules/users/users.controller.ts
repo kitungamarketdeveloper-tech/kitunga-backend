@@ -30,5 +30,9 @@ export class OwnSessionsController {
 @ApiTags('Registre de sécurité') @ApiBearerAuth() @UseGuards(AuthGuard,PermissionsGuard) @Controller('admin/security')
 export class SecurityRegistryController {
  constructor(private readonly users:UsersService){}
+ @Get('access-matrix') @Header('Cache-Control','no-store') @RequirePermission('users.read')
+ matrix(@Req() req:AuthRequest){return this.users.matrix(req.identity);}
+ @Get('sessions') @Header('Cache-Control','no-store') @RequirePermission('security.read')
+ sessions(@Req() req:AuthRequest,@Query() q:SessionQueryDto){return this.users.adminSessions(req.identity,q);}
  @Get('login-events') @Header('Cache-Control','no-store') @RequirePermission('security.read') list(@Query() q:LoginEventQueryDto){return this.users.loginEvents(q);}
 }

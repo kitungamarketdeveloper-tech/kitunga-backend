@@ -1,6 +1,6 @@
 # Kitunga Backend
 
-Version 0.3.0-alpha.33 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
+Version 0.3.0-alpha.34 — dépôt autonome NestJS pour Kitunga Market. Authentification, profils, médias, catalogue, stocks et prix rédigés ; aucun paiement réel.
 
 ## Développement local
 
@@ -135,3 +135,6 @@ Voir [tracking des missions](docs/mission-tracking.md). REST, Socket.IO, cache R
 
 ### Confirmation de livraison et incidents
 Voir [OTP de livraison](docs/delivery-confirmation.md). Code SMS distinct de l'authentification, preuve logistique immuable et blocage à cinq échecs ; aucune libération financière.
+
+### Ledger comptable
+Voir [ledger à double entrée](docs/ledger.md). Écritures internes uniquement, API administrative en lecture, aucun paiement réel ni crédit manuel.

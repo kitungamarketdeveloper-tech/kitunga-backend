@@ -1,3 +1,4 @@
+import { LedgerModule } from './modules/ledger/ledger.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PayoutModule } from './modules/payouts/payout.module';
 import { PricingModule } from './modules/pricing/pricing.module';
@@ -12,5 +13,5 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from './config/config.module';
 import { AppLogger } from './common/app-logger';
 import { HealthModule } from './modules/health/health.module';
-@Module({ imports: [ConfigModule, HealthModule, AuthModule, UsersModule, CustomersModule, PartnersModule, MediaModule, CatalogModule, InventoryModule, PricingModule,PayoutModule,OrdersModule], providers: [AppLogger] })
+@Module({ imports: [ConfigModule, HealthModule, AuthModule, UsersModule, CustomersModule, PartnersModule, MediaModule, CatalogModule, InventoryModule, PricingModule,PayoutModule,OrdersModule,LedgerModule], providers: [AppLogger] })
 export class AppModule {}

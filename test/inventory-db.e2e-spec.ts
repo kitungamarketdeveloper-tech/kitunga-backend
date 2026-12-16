@@ -1,5 +1,8 @@
+import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../src/database/prisma.service';
+import { LedgerService } from '../src/modules/ledger/ledger.service';
+import type { JournalInput } from '../src/modules/ledger/ledger.policy';
 import { DeliveryConfirmationService } from '../src/modules/orders/delivery-confirmation.service';
 import type { AuthRateLimit } from '../src/modules/auth/rate-limit.service';
 import { TrackingService } from '../src/modules/orders/tracking.service';
@@ -393,6 +396,73 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await orders.cancel(i,x.id);expect((await svc.read(id)).reserved).toBe(0);
   expect(await delivery.getQuote(i,x.id,'CUSTOMER')).toMatchObject({status:'CANCELLED',fee:saved.fee.toString()});
  },40000);
+ it('posts balanced ledger journals exactly once, reverses, and protects immutable accounting totals',async()=>{
+  const ledger=new LedgerService(db),checkout=await db.checkout.findFirstOrThrow({where:{currency:'USD'}});
+  const [asset,escrow,farmer,cdf]=await db.$transaction(async tx=>[
+   await ledger.accountInTransaction(tx,'PSP_CLEARING','USD'),
+   await ledger.accountInTransaction(tx,'CUSTOMER_ESCROW','USD',checkout.id),
+   await ledger.accountInTransaction(tx,'FARMER_AVAILABLE','USD',farmerId),
+   await ledger.accountInTransaction(tx,'PSP_CLEARING','CDF')
+  ]);
+  expect((await db.$transaction(tx=>ledger.accountInTransaction(tx,'PSP_CLEARING','USD'))).id).toBe(asset.id);
+  await expect(db.$transaction(tx=>ledger.accountInTransaction(tx,'CUSTOMER_ESCROW','CDF',checkout.id))).rejects.toThrow('Devise');
+  const capture:JournalInput={currency:'USD',sourceType:'PAYMENT_CAPTURE',sourceId:randomUUID(),memo:'Synthetic CI capture only',entries:[{accountId:asset.id,side:'DEBIT',amount:1000n},{accountId:escrow.id,side:'CREDIT',amount:1000n}]};
+  const [a,b]=await Promise.all([db.$transaction(tx=>ledger.postInTransaction(tx,capture)),db.$transaction(tx=>ledger.postInTransaction(tx,{...capture,entries:[...capture.entries].reverse()}))]);
+  expect(a.id).toBe(b.id);expect([a.replayed,b.replayed].sort()).toEqual([false,true]);
+  expect(a.state).toBe('POSTED');expect(a.entries.map(e=>e.amount)).toEqual(['1000','1000']);
+  await expect(db.$transaction(tx=>ledger.postInTransaction(tx,{...capture,memo:'Changed source content'}))).rejects.toThrow('Référence');
+  await expect(db.$transaction(tx=>ledger.postInTransaction(tx,{...capture,sourceId:randomUUID(),entries:[{...capture.entries[0],accountId:cdf.id},capture.entries[1]]}))).rejects.toThrow('devise');
+  await expect(db.ledgerEntry.update({where:{id:a.entries[0].id},data:{amount:1n}})).rejects.toThrow();
+  await expect(db.ledgerJournal.update({where:{id:a.id},data:{memo:'Altered journal'}})).rejects.toThrow();
+  await expect(db.ledgerEntry.create({data:{journalId:a.id,accountId:farmer.id,side:'CREDIT',amount:1n}})).rejects.toThrow();
+  await expect(db.ledgerAccount.update({where:{id:asset.id},data:{debitTotal:99999}})).rejects.toThrow();
+  const release=(key:string):JournalInput=>({currency:'USD',sourceType:'ESCROW_RELEASE',sourceId:key,memo:'Synthetic CI escrow release',entries:[{accountId:escrow.id,side:'DEBIT',amount:700n},{accountId:farmer.id,side:'CREDIT',amount:700n}]});
+  const outcomes=await Promise.allSettled([db.$transaction(tx=>ledger.postInTransaction(tx,release(randomUUID()))),db.$transaction(tx=>ledger.postInTransaction(tx,release(randomUUID())))]);
+  expect(outcomes.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+  const winner=outcomes.find(x=>x.status==='fulfilled');if(!winner||winner.status!=='fulfilled')throw new Error('Missing successful release');
+  expect((await db.ledgerAccount.findUniqueOrThrow({where:{id:escrow.id}})).debitTotal.toFixed(0)).toBe('700');
+  await expect(db.$transaction(tx=>ledger.reverseInTransaction(tx,a.id,'Reverse capture before release reversed'))).rejects.toThrow('Solde');
+  const rev=await db.$transaction(tx=>ledger.reverseInTransaction(tx,winner.value.id,'Reverse CI escrow release'));
+  expect(rev.reversalOfId).toBe(winner.value.id);
+  expect((await db.$transaction(tx=>ledger.reverseInTransaction(tx,winner.value.id,'Reverse CI escrow release'))).replayed).toBe(true);
+  await db.$transaction(tx=>ledger.reverseInTransaction(tx,a.id,'Reverse CI capture'));
+  const balances=await db.ledgerAccount.findMany({where:{id:{in:[asset.id,escrow.id,farmer.id]}}});
+  expect(balances.every(x=>x.debitTotal.equals(x.creditTotal))).toBe(true);
+  const admin=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'ci-only',role:'ADMIN',superAdmin:true}});
+  const s=await db.session.create({data:{userId:admin.id,expiresAt:new Date(Date.now()+600000),mfaVerifiedAt:new Date()}});
+  const ai={userId:admin.id,role:'ADMIN',phone:admin.phone,sessionId:s.id};
+  const trial=await ledger.trialBalance(ai);expect(trial.currencies.every(x=>x.balanced&&x.difference==='0')).toBe(true);
+  expect(await ledger.detail(ai,a.id)).toHaveProperty('reversedBy');
+  await expect(ledger.detail({...ai,role:'CUSTOMER'},a.id)).rejects.toThrow();
+ },40000);
+ it('enforces balance, draft sealing and currency in PostgreSQL without service validation',async()=>{
+  const ledger=new LedgerService(db);
+  const [cash,revenue,cdf]=await db.$transaction(async tx=>[
+   await ledger.accountInTransaction(tx,'BANK_CASH','USD'),
+   await ledger.accountInTransaction(tx,'DELIVERY_REVENUE','USD'),
+   await ledger.accountInTransaction(tx,'BANK_CASH','CDF')
+  ]);
+  const createDraft=async(tx:Prisma.TransactionClient)=>tx.ledgerJournal.create({data:{reference:'CI-'+randomUUID(),currency:'USD',sourceType:'PSP_SETTLEMENT',sourceId:randomUUID(),payloadHash:'a'.repeat(64),memo:'Synthetic invalid CI journal'}});
+  // Direct writes through Prisma deliberately bypass the LedgerService.
+  await expect(db.$transaction(async tx=>{await createDraft(tx);})).rejects.toThrow();
+  await expect(db.$transaction(async tx=>{
+   const j=await createDraft(tx);
+   await tx.ledgerEntry.createMany({data:[{journalId:j.id,accountId:cash.id,side:'DEBIT',amount:100n},{journalId:j.id,accountId:revenue.id,side:'CREDIT',amount:99n}]});
+   await tx.ledgerJournal.update({where:{id:j.id},data:{state:'POSTED',postedAt:new Date()}});
+  })).rejects.toThrow();
+  await expect(db.$transaction(async tx=>{
+   const j=await createDraft(tx);
+   await tx.ledgerEntry.create({data:{journalId:j.id,accountId:cdf.id,side:'DEBIT',amount:100n}});
+  })).rejects.toThrow();
+  await expect(db.$transaction(async tx=>{
+   const j=await createDraft(tx);
+   await tx.ledgerEntry.createMany({data:[{journalId:j.id,accountId:cash.id,side:'CREDIT',amount:1n},{journalId:j.id,accountId:revenue.id,side:'DEBIT',amount:1n}]});
+   await tx.ledgerJournal.update({where:{id:j.id},data:{state:'POSTED',postedAt:new Date()}});
+  })).rejects.toThrow();
+  expect(await db.ledgerJournal.count({where:{state:'DRAFT'}})).toBe(0);
+  const unchanged=await db.ledgerAccount.findUniqueOrThrow({where:{id:cash.id}});
+  expect(unchanged.creditTotal.toFixed(0)).toBe('0');expect(unchanged.debitTotal.toFixed(0)).toBe('0');
+ },20000);
  it('masks products after KYC revision changes but allows releasing existing reservations',async()=>{
   const id=await product(10),ref=randomUUID();await svc.reserve(id,ref,2,future());
   await db.partnerProfile.update({where:{userId_role:{userId:farmerId,role:'FARMER'}},data:{revision:{increment:1}}});

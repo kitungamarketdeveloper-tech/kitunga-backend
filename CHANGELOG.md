@@ -1,3 +1,9 @@
+# 0.3.0-alpha.34 — Ledger comptable à double entrée
+
+- Plan de comptes par devise et périmètre, journal scellé et lignes immuables, références uniques et hash canonique d'idempotence.
+- Équilibre débit/crédit obligatoire au niveau PostgreSQL, totaux transactionnels et protection des soldes, contrepassation exacte, consultation administrative avec MFA et RBAC.
+- Aucun mouvement réel ni écriture manuelle via API. Tests unitaires et intégration PostgreSQL ; CI #29 réussie, nouvelle CI à confirmer.
+
 # 0.3.0-alpha.33 — Confirmation OTP et incidents
 
 - OTP de remise SMS 4 chiffres au destinataire historique, HMAC, expiration, renvois bornés et cinq tentatives cumulées ; verrouillage sans contournement administratif.

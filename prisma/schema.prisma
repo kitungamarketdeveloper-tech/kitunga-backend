@@ -41,6 +41,7 @@ model User {
   products Product[]
   farmerOrders FarmerOrder[]
   riderMissions RiderMission[]
+  ledgerAccounts LedgerAccount[]
   permissions UserPermission[]
   superAdmin Boolean @default(false)
   updatedAt DateTime @updatedAt
@@ -743,6 +744,7 @@ model Checkout {
  orders FarmerOrder[]
  holds CheckoutHold[]
  deliveryQuote DeliveryQuote?
+ ledgerAccounts LedgerAccount[]
  @@unique([customerId,requestId])
  @@index([customerId,createdAt])
  @@index([status,expiresAt])
@@ -984,4 +986,56 @@ model MissionIncident {
  @@index([missionId,createdAt])
  @@index([resolvedAt,createdAt])
  @@map("mission_incidents")
+}
+
+model LedgerAccount {
+ id String @id @default(uuid())
+ kind String
+ currency String
+ scopeKey String
+ ownerId String?
+ owner User? @relation(fields:[ownerId],references:[id],onDelete:Restrict)
+ checkoutId String?
+ checkout Checkout? @relation(fields:[checkoutId],references:[id],onDelete:Restrict)
+ normalSide String
+ nonnegative Boolean
+ debitTotal Decimal @default(0) @db.Decimal(38,0)
+ creditTotal Decimal @default(0) @db.Decimal(38,0)
+ createdAt DateTime @default(now())
+ entries LedgerEntry[]
+ @@unique([kind,currency,scopeKey])
+ @@index([ownerId,currency])
+ @@index([checkoutId])
+ @@map("ledger_accounts")
+}
+model LedgerJournal {
+ id String @id @default(uuid())
+ reference String @unique
+ currency String
+ sourceType String
+ sourceId String
+ payloadHash String
+ memo String
+ state String @default("DRAFT")
+ reversalOfId String? @unique
+ reversalOf LedgerJournal? @relation("LedgerReversal",fields:[reversalOfId],references:[id],onDelete:Restrict)
+ reversedBy LedgerJournal? @relation("LedgerReversal")
+ createdAt DateTime @default(now())
+ postedAt DateTime?
+ entries LedgerEntry[]
+ @@unique([sourceType,sourceId,currency])
+ @@index([currency,postedAt])
+ @@map("ledger_journals")
+}
+model LedgerEntry {
+ id String @id @default(uuid())
+ journalId String
+ journal LedgerJournal @relation(fields:[journalId],references:[id],onDelete:Restrict)
+ accountId String
+ account LedgerAccount @relation(fields:[accountId],references:[id],onDelete:Restrict)
+ side String
+ amount BigInt
+ @@unique([journalId,accountId])
+ @@index([accountId,journalId])
+ @@map("ledger_entries")
 }

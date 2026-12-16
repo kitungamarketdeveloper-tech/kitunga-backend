@@ -33,10 +33,11 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 29 | Affectation des missions Rider, proximité et réaffectation | Implémenté alpha.30, CI #26 : typecheck/tests OK, migration SQL corrigée alpha.31 et validée par CI #27 ; activation conditionnée à PAID_ESCROW |
 | 30 | Collecte et livraison, double confirmation, arrivée GPS | Implémenté alpha.31, CI #27 : migrations et 238 tests unitaires OK, 1 test PostgreSQL en échec (ordre de validation des coordonnées), correction alpha.32 validée par CI #28 ; confirmation finale OTP et séquestre ultérieurs |
 | 31 | Tracking GPS, WebSocket, historique et ETA OSRM | Implémenté alpha.32, CI #28 réussie ; OSRM privé à configurer et recette terrain restante |
-| 32 | Confirmation OTP, preuve de livraison et incidents | Implémenté alpha.33, CI à vérifier ; activation conditionnée au séquestre réel |
-| 33–40 | Ledger, wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
+| 32 | Confirmation OTP, preuve de livraison et incidents | Implémenté alpha.33, CI #29 réussie ; activation conditionnée au séquestre réel |
+| 33 | Ledger comptable à double entrée, comptes et journal immuable | Implémenté alpha.34, CI à vérifier ; aucun flux financier réel activé |
+| 34–40 | Wallets/commissions, paiements, escrow, retraits/remboursements, rapprochement, forfaits Rider, règlement Rider | À faire |
 | 41–45 | Litiges, avis, assistance, notifications, alertes | À faire |
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochain travail : 33 ledger comptable à double entrée. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochain travail : 34 wallets et commissions. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

@@ -610,6 +610,7 @@ model MobileMoneyOperator {
  active Boolean @default(true)
  position Int
  destinations PayoutDestination[]
+ payments PaymentIntent[]
  updatedAt DateTime @updatedAt
  @@map("mobile_money_operators")
 }
@@ -745,6 +746,7 @@ model Checkout {
  holds CheckoutHold[]
  deliveryQuote DeliveryQuote?
  ledgerAccounts LedgerAccount[]
+ payment PaymentIntent?
  @@unique([customerId,requestId])
  @@index([customerId,createdAt])
  @@index([status,expiresAt])
@@ -1021,6 +1023,7 @@ model LedgerJournal {
  reversalOfId String? @unique
  reversalOf LedgerJournal? @relation("LedgerReversal",fields:[reversalOfId],references:[id],onDelete:Restrict)
  reversedBy LedgerJournal? @relation("LedgerReversal")
+ payment PaymentIntent?
  createdAt DateTime @default(now())
  postedAt DateTime?
  entries LedgerEntry[]
@@ -1070,4 +1073,45 @@ model OrderCommission {
  createdAt DateTime @default(now())
  @@index([ruleId])
  @@map("order_commissions")
+}
+
+model PaymentIntent {
+ id String @id @default(uuid())
+ checkoutId String @unique
+ checkout Checkout @relation(fields:[checkoutId],references:[id],onDelete:Restrict)
+ requestId String
+ provider String
+ operatorCode String
+ operator MobileMoneyOperator @relation(fields:[operatorCode],references:[code],onDelete:Restrict)
+ payerHash String
+ currency String
+ amount BigInt
+ state String
+ providerReference String?
+ journalId String? @unique
+ journal LedgerJournal? @relation(fields:[journalId],references:[id],onDelete:Restrict)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ capturedAt DateTime?
+ observations PaymentObservation[]
+ @@unique([provider,providerReference])
+ @@index([state,createdAt])
+ @@map("payment_intents")
+}
+model PaymentObservation {
+ id String @id @default(uuid())
+ paymentId String
+ payment PaymentIntent @relation(fields:[paymentId],references:[id],onDelete:Restrict)
+ source String
+ eventId String
+ eventHash String
+ providerState String
+ providerReference String?
+ observedCurrency String?
+ observedAmount BigInt?
+ disposition String
+ createdAt DateTime @default(now())
+ @@unique([source,eventId])
+ @@index([paymentId,createdAt])
+ @@map("payment_observations")
 }

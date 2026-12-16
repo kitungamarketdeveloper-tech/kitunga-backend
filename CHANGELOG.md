@@ -1,3 +1,10 @@
+# 0.3.0-alpha.36 — Paiements électroniques et webhooks
+
+- Intentions uniques par checkout, consentement au total, gel des commissions, opérateurs actifs, journalisation et contrôle d'accès.
+- Interface PSP, notifications HMAC locales, vérification de statut indépendante, capture comptable idempotente, consommation des réservations sur capture valide et traitement des captures tardives.
+- Aucun prestataire commercial connecté ; mock non productif toujours en attente, succès simulés exclusivement par injection dans les tests. Aucune activation PAID_ESCROW.
+- Correction du refus synchrone dans WalletService.read (CI #31). Nouvelle CI à confirmer.
+
 # 0.3.0-alpha.35 — Portefeuilles Farmer et commissions
 
 - Wallet USD/CDF, quatre compartiments comptables, mouvements propres au Farmer, consultations administratives RBAC.

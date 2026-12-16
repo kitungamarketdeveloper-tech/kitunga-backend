@@ -1,6 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { PrismaService } from '../src/database/prisma.service';
+import { PaymentService } from '../src/modules/payments/payment.service';
+import { ConfiguredPaymentProvider,type PaymentRequest } from '../src/modules/payments/payment.provider';
+import { webhookSignature,type ProviderResult } from '../src/modules/payments/payment.policy';
+import type { Environment } from '../src/config/environment';
 import { WalletService } from '../src/modules/wallet/wallet.service';
 import { CommissionService } from '../src/modules/wallet/commission.service';
 import { LedgerService } from '../src/modules/ledger/ledger.service';
@@ -502,6 +506,75 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const unchanged=await db.ledgerAccount.findUniqueOrThrow({where:{id:cash.id}});
   expect(unchanged.creditTotal.toFixed(0)).toBe('0');expect(unchanged.debitTotal.toFixed(0)).toBe('0');
  },20000);
+ it('verifies synthetic PSP status, deduplicates capture and preserves late payments for review',async()=>{
+  const ledger=new LedgerService(db),commission=new CommissionService(db,ledger);
+  const pricing=new PricingService(db),cart=new CartService(db,pricing),expiry=new CheckoutExpiryService(db,svc);
+  const orders=new OrdersService(db,cart,new CustomersService(db),new PartnersService(db),svc,expiry),delivery=new DeliveryService(db);
+  const admin=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'ci-only',role:'ADMIN',superAdmin:true}});
+  const as=await db.session.create({data:{userId:admin.id,expiresAt:new Date(Date.now()+600000),mfaVerifiedAt:new Date()}});
+  const ai={userId:admin.id,role:'ADMIN',phone:admin.phone,sessionId:as.id};
+  await commission.save(ai,{segment:'B2C',currency:'USD',fixedFee:'10',rateBps:500});
+  const z=await db.deliveryZone.findUniqueOrThrow({where:{code:'CI_ZONE'}});
+  await delivery.saveTariff(ai,{originZoneId:z.id,destinationZoneId:z.id,segment:'B2C',currency:'USD',fixedFee:'300',perKmFee:'0',minFee:'300',maxFee:null,maxDistanceMeters:30000});
+  const id=await product(20),ctx={segment:'B2C',currency:'USD'};
+  const price=await pricing.save(id,farmerId,{...ctx,saleUnit:'KG',stockPerSale:1,tiers:[{minQuantity:1,unitAmount:'250'}]});
+  async function checkout(){
+   const u=await db.user.create({data:{phone:'+2438'+String(Math.floor(Math.random()*100000000)).padStart(8,'0'),pinHash:'ci-only',role:'CUSTOMER',customerProfile:{create:{displayName:'Payment test buyer'}}}});
+   const s=await db.session.create({data:{userId:u.id,expiresAt:new Date(Date.now()+600000)}});
+   const i={userId:u.id,role:u.role,phone:u.phone,sessionId:s.id};
+   const address=await db.customerAddress.create({data:{customerId:u.id,label:'Maison',city:'Kinshasa',commune:'Nsele',neighborhood:'CI',street:'CI street',parcelNumber:'1',recipientName:'CI recipient',recipientPhone:'+243812345678',latitude:-4.3,longitude:15.4}});
+   await cart.setLine(i,{...ctx,expectedRevision:0,priceId:price.id,quantity:4});
+   const x=await orders.create(i,{...ctx,expectedRevision:1,addressId:address.id,requestId:randomUUID()});
+   await delivery.quote(i,x.id);
+   return {i,x,d:{requestId:randomUUID(),operatorCode:'MPESA',payerPhone:u.phone,currency:'USD',expectedAmount:'1300'}};
+  }
+  const secret='ci-webhook-secret-'.repeat(3);
+  class TestProvider extends ConfiguredPaymentProvider{
+   starts=0;
+   outcomes=new Map<string,ProviderResult>();
+   override async start(input:PaymentRequest){this.starts++;return super.start(input);}
+   override async check(paymentId:string,ref:string|null){return this.outcomes.get(paymentId)??super.check(paymentId,ref);}
+  }
+  const provider=new TestProvider({nodeEnv:'test',paymentProvider:'mock',paymentWebhookSecret:secret} as Environment);
+  const rate={check:async()=>undefined} as unknown as AuthRateLimit;
+  const payments=new PaymentService(db,ledger,commission,svc,provider,{jwtSecret:'ci-only',pepper:'ci-only',sms:'mock'},rate);
+  const a=await checkout();
+  await expect(payments.start(a.i,a.x.id,{...a.d,expectedAmount:'1299'})).rejects.toThrow();
+  expect(await db.paymentIntent.count({where:{checkoutId:a.x.id}})).toBe(0);
+  const [p,replay]=await Promise.all([payments.start(a.i,a.x.id,a.d),payments.start(a.i,a.x.id,a.d)]);
+  expect(p.id).toBe(replay.id);expect(provider.starts).toBe(1);expect([p.replayed,replay.replayed].sort()).toEqual([false,true]);
+  const pending=await payments.get(a.i,a.x.id);expect(pending.state).toBe('PENDING');expect(pending).not.toHaveProperty('payerHash');
+  await expect(payments.start(a.i,a.x.id,{...a.d,requestId:randomUUID()})).rejects.toThrow('déjà initié');
+  await expect(db.paymentIntent.update({where:{id:p.id},data:{state:'CAPTURED',capturedAt:new Date()}})).rejects.toThrow();
+  const success:ProviderResult={state:'SUCCESS',paymentId:p.id,providerReference:'mock-'+p.id,currency:'USD',amount:'1300'};
+  provider.outcomes.set(p.id,{...success,amount:'1299'});
+  expect((await payments.refresh(a.i,a.x.id)).state).toBe('UNKNOWN');
+  expect(await db.ledgerJournal.count({where:{sourceType:'PAYMENT_CAPTURE',sourceId:p.id}})).toBe(0);
+  expect(await svc.read(id)).toMatchObject({physical:20,reserved:4});
+  provider.outcomes.set(p.id,success);
+  const e={eventId:randomUUID(),paymentId:p.id,timestamp:Math.floor(Date.now()/1000)},signature=webhookSignature(secret,'mock',e);
+  await expect(payments.webhook('mock',e,'a'.repeat(64))).rejects.toThrow();
+  const events=await Promise.all([payments.webhook('mock',e,signature),payments.webhook('mock',e,signature)]);
+  expect(events.map(v=>v.replayed).sort()).toEqual([false,true]);
+  expect((await payments.get(a.i,a.x.id)).state).toBe('CAPTURED');
+  expect((await db.checkout.findUniqueOrThrow({where:{id:a.x.id}})).status).toBe('PAYMENT_CAPTURED');
+  expect(await svc.read(id)).toMatchObject({physical:16,reserved:0});
+  expect(await db.ledgerJournal.count({where:{sourceType:'PAYMENT_CAPTURE',sourceId:p.id}})).toBe(1);
+  expect((await payments.refresh(a.i,a.x.id)).state).toBe('CAPTURED');
+  expect(await svc.read(id)).toMatchObject({physical:16,reserved:0});
+  const b=await checkout(),late=await payments.start(b.i,b.x.id,b.d);
+  await expect(payments.get(b.i,a.x.id)).rejects.toThrow();
+  await orders.cancel(b.i,b.x.id);
+  provider.outcomes.set(late.id,{...success,paymentId:late.id,providerReference:'mock-'+late.id});
+  expect((await payments.refresh(b.i,b.x.id)).state).toBe('CAPTURED_REVIEW');
+  expect((await db.checkout.findUniqueOrThrow({where:{id:b.x.id}})).status).toBe('CANCELLED');
+  expect(await svc.read(id)).toMatchObject({physical:16,reserved:0});
+  const saved=await db.paymentIntent.findUniqueOrThrow({where:{id:late.id}});
+  expect(saved.journalId).not.toBeNull();
+  expect((await ledger.trialBalance(ai)).currencies.every(v=>v.balanced)).toBe(true);
+  expect((await payments.history(ai,p.id,{page:1,limit:20})).items.map(v=>v.disposition)).toEqual(expect.arrayContaining(['MISMATCH','CAPTURED','ALREADY_CAPTURED']));
+  expect(await db.checkout.count({where:{status:'PAID_ESCROW'}})).toBe(0);
+ },40000);
  it('masks products after KYC revision changes but allows releasing existing reservations',async()=>{
   const id=await product(10),ref=randomUUID();await svc.reserve(id,ref,2,future());
   await db.partnerProfile.update({where:{userId_role:{userId:farmerId,role:'FARMER'}},data:{revision:{increment:1}}});

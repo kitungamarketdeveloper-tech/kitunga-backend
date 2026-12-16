@@ -11,7 +11,7 @@ type Identity=AuthRequest['identity'];
 @Injectable()
 export class WalletService{
  constructor(private readonly db:PrismaService){}
- private read<T>(i:Identity,farmerId:string,admin:boolean,fn:(tx:Tx)=>Promise<T>){
+ private async read<T>(i:Identity,farmerId:string,admin:boolean,fn:(tx:Tx)=>Promise<T>){
   if(i.role!==(admin?'ADMIN':'FARMER')||!admin&&i.userId!==farmerId)throw new ForbiddenException();
   return this.db.$transaction(async tx=>{
    const s=await tx.session.findUnique({where:{id:i.sessionId},include:{user:{include:{permissions:true}}}});

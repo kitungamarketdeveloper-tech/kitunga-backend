@@ -1,3 +1,8 @@
+# 0.3.0-alpha.45 — Notifications internes
+
+- Boîte personnelle, pagination par curseur, compteur et suivi des lectures.
+- Publication transactionnelle pour les commandes, missions, livraisons et tickets. Tests PostgreSQL intégrés au parcours de livraison.
+
 # 0.3.0-alpha.44 — Assistance
 
 - Tickets privés Market, Farmer et Rider, file de traitement des agents et historique des échanges.

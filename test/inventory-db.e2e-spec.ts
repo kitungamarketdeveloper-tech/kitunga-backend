@@ -1,3 +1,5 @@
+import { NotificationsService } from '../src/modules/notifications/notifications.service';
+import { SupportService } from '../src/modules/support/support.service';
 import { ReconciliationService } from '../src/modules/reconciliation/reconciliation.service';
 import { ReconciliationPoller } from '../src/modules/reconciliation/reconciliation-poller';
 import type { Prisma } from '@prisma/client';
@@ -635,6 +637,39 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   expect(verified.every(v=>v.verified)).toBe(true);
   expect(verified.map(v=>v.replayed).sort()).toEqual([false,true]);
   expect((await db.checkout.findUniqueOrThrow({where:{id:a.x.id}})).status).toBe('COMPLETED');
+  const inbox = new NotificationsService(db);
+  const feed = await inbox.list(a.i.userId, { limit: 20 });
+  expect(feed.items.map(n => n.kind).sort()).toEqual([
+    'DELIVERY_STARTED', 'ORDER_DELIVERED', 'ORDER_READY', 'PAYMENT_CONFIRMED',
+  ]);
+  expect(await db.notification.count({ where: { recipientId: farmerId, resourceId: orderId, kind: 'ORDER_RECEIVED' } })).toBe(1);
+  expect(await db.notification.count({ where: { recipientId: rider.id, resourceId: missionId, kind: 'MISSION_ASSIGNED' } })).toBe(1);
+  expect(await db.notification.count({ where: { resourceId: b.x.id, kind: 'PAYMENT_CONFIRMED' } })).toBe(0);
+  expect(await inbox.count(a.i.userId)).toEqual({ unread: 4 });
+  const firstPage = await inbox.list(a.i.userId, { limit: 2, filter: 'unread' });
+  const cursor = firstPage.nextCursor!;
+  await expect(inbox.read(b.i.userId, cursor)).rejects.toThrow();
+  await expect(inbox.list(b.i.userId, { before: cursor, limit: 2 })).rejects.toThrow();
+  const seen = await inbox.read(a.i.userId, cursor);
+  expect(seen.readAt).toBeInstanceOf(Date);
+  expect(await inbox.read(a.i.userId, cursor)).toEqual(seen);
+  const rest = await inbox.list(a.i.userId, { limit: 2, before: cursor, filter: 'unread' });
+  expect([...firstPage.items, ...rest.items]).toEqual(feed.items);
+  expect(rest.nextCursor).toBeNull();
+  expect(await inbox.readAll(a.i.userId)).toEqual({ updated: 3 });
+  expect(await inbox.readAll(a.i.userId)).toEqual({ updated: 0 });
+  expect(await inbox.count(a.i.userId)).toEqual({ unread: 0 });
+
+  const helpdesk = new SupportService(db);
+  const ticket = await helpdesk.open(a.i, { category: 'OTHER', subject: 'Demande', body: 'Question privée' });
+  expect(await inbox.count(a.i.userId)).toEqual({ unread: 0 });
+  await helpdesk.append(ai, ticket.id, { version: 1, action: 'REPLY', body: 'Réponse privée' });
+  await helpdesk.append(ai, ticket.id, { version: 2, action: 'RESOLVE', body: 'Résolution privée' });
+  const replies = await inbox.list(a.i.userId, { limit: 5, filter: 'unread' });
+  expect(replies.items.map(n => n.kind).sort()).toEqual(['SUPPORT_REPLY','SUPPORT_RESOLVED']);
+  expect(replies.items.every(n => n.resourceId === ticket.id)).toBe(true);
+  expect(JSON.stringify(replies)).not.toContain('privée');
+
   expect((await db.orderEscrow.findUniqueOrThrow({where:{orderId}})).state).toBe('RELEASED');
   expect((await wallet.balances(fi,farmerId,{currency:'USD'})).currencies[0]).toMatchObject({escrow:'0',available:'940'});
   expect(await db.ledgerJournal.count({where:{sourceType:'ESCROW_RELEASE',sourceId:orderId}})).toBe(1);

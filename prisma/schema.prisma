@@ -1416,3 +1416,17 @@ model SupportEvent {
   @@id([ticketId,version])
   @@map("support_events")
 }
+
+model Notification {
+  id String @id @default(dbgenerated("gen_random_uuid()"))
+  recipientId String
+  kind String
+  resourceId String
+  revision Int
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  @@unique([recipientId,kind,resourceId,revision], map:"notification_source_key")
+  @@index([recipientId,createdAt,id], map:"notification_inbox_idx")
+  @@index([recipientId,readAt,createdAt,id], map:"notification_unread_idx")
+  @@map("notifications")
+}

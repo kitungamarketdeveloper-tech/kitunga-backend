@@ -43,9 +43,10 @@ Référentiels : CONT-KIT-001.pdf et parcours KITUNGA MARKET Admin, Market-1, Fa
 | 39 | Forfaits Rider et acquisition comptable | Implémenté alpha.40, CI à vérifier |
 | 40 | Règlement Rider documenté | Implémenté alpha.41, CI à vérifier |
 | 41–42 | Litiges et avis vérifiés | CI #38 et #39 réussies. Exécution financière des litiges incomplète |
-| 43 | Tickets d’assistance | Alpha.44, validation en cours |
-| 44–45 | Notifications et alertes | À faire |
+| 43 | Tickets d’assistance | Alpha.44, CI #40 réussie |
+| 44 | Notifications internes | Alpha.45, validation en cours |
+| 45 | Alertes | À faire |
 | 46–48 | Dashboards, registres/rapports/paramètres/recherche, audit | À faire |
 | 49–50 | Tests, performances, sécurité, Dokploy, sauvegardes et recette | À faire |
 
-Prochaine étape 44 — Notifications. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.
+Prochaine étape 45 — Alertes. Le backend doit être stabilisé avant le backoffice. Les tests complets restent requis pour toutes les étapes.

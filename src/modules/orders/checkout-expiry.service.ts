@@ -1,6 +1,7 @@
 import { ConflictException,Injectable,NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
+import { OPEN_CHECKOUT_STATES } from './checkout.policy';
 import { InventoryService } from '../inventory/inventory.service';
 @Injectable()
 export class CheckoutExpiryService{
@@ -11,7 +12,7 @@ export class CheckoutExpiryService{
   const row=await tx.checkout.findUnique({where:{id},include:{holds:{include:{reservation:true}}}});
   if(!row)throw new NotFoundException();
   if(actorId&&row.customerId!==actorId)throw new NotFoundException();
-  if(row.status!=='AWAITING_DELIVERY_QUOTE')return row.status;
+  if(!OPEN_CHECKOUT_STATES.includes(row.status))return row.status;
   const now=new Date(),elapsed=row.expiresAt<=now;
   if(requested==='EXPIRED'&&!elapsed)throw new ConflictException('Checkout non expiré');
   const status=elapsed?'EXPIRED':requested;
@@ -25,7 +26,7 @@ export class CheckoutExpiryService{
   return status;
  }
  async expireBatch(){
-  const rows=await this.db.checkout.findMany({where:{status:'AWAITING_DELIVERY_QUOTE',expiresAt:{lte:new Date()}},orderBy:[{expiresAt:'asc'},{id:'asc'}],take:100,select:{id:true}});
+  const rows=await this.db.checkout.findMany({where:{status:{in:OPEN_CHECKOUT_STATES},expiresAt:{lte:new Date()}},orderBy:[{expiresAt:'asc'},{id:'asc'}],take:100,select:{id:true}});
   for(const r of rows){try{await this.db.$transaction(tx=>this.closeInTransaction(tx,r.id,'EXPIRED'));}catch{console.error('Checkout expiry failed');}}
  }
 }

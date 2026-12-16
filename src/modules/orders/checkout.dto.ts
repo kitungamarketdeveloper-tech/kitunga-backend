@@ -9,6 +9,6 @@ export class CheckoutDto extends CartRevisionDto{
 export class OrderQueryDto{
  @ApiPropertyOptional() @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(100000) page=1;
  @ApiPropertyOptional() @IsOptional() @Type(()=>Number) @IsInt() @Min(1) @Max(100) limit=20;
- @ApiPropertyOptional({enum:['AWAITING_DELIVERY_QUOTE','CANCELLED','EXPIRED']}) @IsOptional() @IsIn(['AWAITING_DELIVERY_QUOTE','CANCELLED','EXPIRED']) status?:string;
+ @ApiPropertyOptional({enum:['AWAITING_DELIVERY_QUOTE','DELIVERY_QUOTED','CANCELLED','EXPIRED']}) @IsOptional() @IsIn(['AWAITING_DELIVERY_QUOTE','DELIVERY_QUOTED','CANCELLED','EXPIRED']) status?:string;
  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(40) reference?:string;
 }

@@ -6,8 +6,10 @@ import { PartnersModule } from '../partners/partners.module';
 import { InventoryModule } from '../inventory/inventory.module';
 import { PermissionsGuard } from '../roles/permissions.guard';
 import { OrderGeographyService } from './order-geography.service';
+import { DeliveryService } from './delivery.service';
+import { AdminDeliveryController,CustomerDeliveryController } from './delivery.controller';
 import { OrdersService } from './orders.service';
 import { CheckoutExpiryService } from './checkout-expiry.service';
 import { CustomerOrdersController,FarmerOrdersController,AdminOrdersController } from './orders.controller';
-@Module({imports:[DatabaseModule,AuthModule,CustomersModule,PartnersModule,InventoryModule],controllers:[CustomerOrdersController,FarmerOrdersController,AdminOrdersController],providers:[OrdersService,CheckoutExpiryService,OrderGeographyService,PermissionsGuard],exports:[OrdersService,CheckoutExpiryService,OrderGeographyService]})
+@Module({imports:[DatabaseModule,AuthModule,CustomersModule,PartnersModule,InventoryModule],controllers:[CustomerOrdersController,FarmerOrdersController,AdminOrdersController,AdminDeliveryController,CustomerDeliveryController],providers:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PermissionsGuard],exports:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService]})
 export class OrdersModule{}

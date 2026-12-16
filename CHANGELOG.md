@@ -1,3 +1,9 @@
+# 0.3.0-alpha.28 — Zones et frais de livraison
+
+- Zones polygonales PostGIS administrables, priorité et révision, grilles versionnées par trajet/segment/devise, frais fixes et géodésiques avec bornes.
+- Devis immuable par checkout, total consolidé, état DELIVERY_QUOTED, annulation/expiration groupées conservées, paiement désactivé.
+- Contrôles de couverture, tests unitaires et PostgreSQL ; CI #23 précédente réussie, nouvelle CI à confirmer.
+
 # 0.3.0-alpha.27 — Géolocalisation des commandes
 
 - Fonctions PostGIS WGS84, index spatiaux des adresses, points Farmer et positions Rider ; modèle de lecture par snapshots de commande.

@@ -10,7 +10,7 @@ import { InventoryService } from '../inventory/inventory.service';
 import { MAX_QUANTITY } from '../pricing/pricing.policy';
 import { can } from '../roles/permissions';
 import { CheckoutExpiryService } from './checkout-expiry.service';
-import { CHECKOUT_TTL_MS,checkoutStatus,humanReference,sameCheckoutRequest,sumAmounts } from './checkout.policy';
+import { OPEN_CHECKOUT_STATES,CHECKOUT_TTL_MS,checkoutStatus,humanReference,sameCheckoutRequest,sumAmounts } from './checkout.policy';
 import type { CheckoutDto,OrderQueryDto } from './checkout.dto';
 type Tx=Prisma.TransactionClient;
 type Identity=AuthRequest['identity'];
@@ -50,7 +50,7 @@ export class OrdersService{
   await this.lockCustomer(tx,i);
   const previous=await tx.checkout.findUnique({where:{customerId_requestId:{customerId:i.userId,requestId:d.requestId}},include});
   if(previous){if(!sameCheckoutRequest(previous,d))throw new ConflictException('Référence de validation déjà utilisée avec des paramètres différents');return {...batchView(previous,'CUSTOMER'),replayed:true};}
-  const open=await tx.checkout.findFirst({where:{customerId:i.userId,status:'AWAITING_DELIVERY_QUOTE'}});
+  const open=await tx.checkout.findFirst({where:{customerId:i.userId,status:{in:OPEN_CHECKOUT_STATES}}});
   if(open){
    if(open.expiresAt>new Date())throw new ConflictException('Un checkout est déjà en cours');
    await this.expiry.closeInTransaction(tx,open.id,'EXPIRED');

@@ -22,3 +22,5 @@ La migration impose actuellement les seuls statuts AWAITING_DELIVERY_QUOTE/CANCE
 CI PostgreSQL jetable : tests de création multiproducteur, rejeu concurrent, calcul, snapshots, confidentialité, annulation groupée et échecs de validation. Tests de charge, expiration checkout réelle, orchestration de paiement, géolocalisation, zones, frais et recette complète restent à faire. Aucun déploiement en production.
 
 Alpha.27 : GET /customers/me/orders/:id/logistics et GET /admin/orders/:id/logistics exposent la disponibilité des points GPS et, côté admin uniquement, la distance géodésique par Farmer. Calcul sur snapshots immuables ; voir order-geography.md.
+
+Alpha.28 : POST /customers/me/orders/:id/delivery-quote calcule et fige les frais avant paiement ; état DELIVERY_QUOTED, toujours non payé. Annulation et expiration couvrent les deux états ouverts. Voir delivery-pricing.md ; les contraintes décrites pour alpha.26 sont étendues par la migration alpha.28.

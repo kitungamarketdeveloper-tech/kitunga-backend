@@ -740,6 +740,7 @@ model Checkout {
  createdAt DateTime @default(now())
  orders FarmerOrder[]
  holds CheckoutHold[]
+ deliveryQuote DeliveryQuote?
  @@unique([customerId,requestId])
  @@index([customerId,createdAt])
  @@index([status,expiresAt])
@@ -789,4 +790,48 @@ model CheckoutHold {
  reservation StockReservation @relation(fields:[reservationId],references:[id],onDelete:Restrict)
  @@id([checkoutId,reservationId])
  @@map("checkout_holds")
+}
+
+model DeliveryZone {
+ id String @id @default(uuid())
+ code String @unique
+ name String
+ polygon Json
+ priority Int
+ active Boolean @default(false)
+ revision Int @default(1)
+ createdAt DateTime @default(now())
+ updatedAt DateTime @updatedAt
+ origins DeliveryTariff[] @relation("TariffOrigin")
+ destinations DeliveryTariff[] @relation("TariffDestination")
+ @@map("delivery_zones")
+}
+model DeliveryTariff {
+ id String @id @default(uuid())
+ originZoneId String
+ originZone DeliveryZone @relation("TariffOrigin",fields:[originZoneId],references:[id],onDelete:Restrict)
+ destinationZoneId String
+ destinationZone DeliveryZone @relation("TariffDestination",fields:[destinationZoneId],references:[id],onDelete:Restrict)
+ segment String
+ currency String
+ fixedFee BigInt
+ perKmFee BigInt
+ minFee BigInt
+ maxFee BigInt?
+ maxDistanceMeters Int
+ current Boolean @default(true)
+ retiredAt DateTime?
+ createdAt DateTime @default(now())
+ @@index([originZoneId,destinationZoneId,segment,currency])
+ @@map("delivery_tariffs")
+}
+model DeliveryQuote {
+ checkoutId String @id
+ checkout Checkout @relation(fields:[checkoutId],references:[id],onDelete:Restrict)
+ fee BigInt
+ total BigInt
+ method String
+ legs Json
+ createdAt DateTime @default(now())
+ @@map("delivery_quotes")
 }

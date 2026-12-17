@@ -15,23 +15,59 @@ export class MediaService {
   if(!allowedRole(identity.role,purpose))throw new ForbiddenException();
   if(!file||!validFile(purpose,file.buffer,file.mimetype))throw new BadRequestException('Format ou taille de fichier invalide');
   const normalized=await optimizeImage(purpose,file.buffer,file.mimetype);
+  const sha256=createHash('sha256').update(normalized.buffer).digest('hex');
   const id=randomUUID(),key=`${purpose.toLowerCase()}/${id}${normalized.mime==='image/webp'?'.webp':''}`,bucket=this.storage.bucket(purpose);
   // Reserve metadata before the external write so abandoned objects can be reconciled.
-  await this.db.$transaction(async tx=>{
+  const existing=await this.db.$transaction(async tx=>{
    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended('kitunga:access-admin',0))`;
    await tx.$queryRaw`SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended(${`media:${identity.userId}`},0))`;
    const u=await tx.user.findUnique({where:{id:identity.userId},include:{permissions:true}});
    if(!u?.active||u.role!==identity.role||!allowedRole(u.role,purpose)||(['CATEGORY','BANNER'].includes(purpose)&&!can(u,'catalog.manage'))||(purpose==='OPERATOR_LOGO'&&!can(u,'payment.operators.manage')))throw new ForbiddenException();
    if(purpose==='KYC'&&u.role==='CUSTOMER'&&!await tx.customerProfile.findFirst({where:{userId:u.id,businessName:{not:null},businessType:{not:null}}}))throw new ForbiddenException('Déclarer une organisation');
+   // Serialize the lookup and reservation under the existing owner lock.
+   // Evidence always keeps its own immutable record.
+   if(purpose!=='KYC'){
+    const match={ownerId:identity.userId,purpose,sha256};
+    const ready=await tx.media.findFirst({
+     where:{...match,status:'READY'},select:view,orderBy:[{createdAt:'asc'},{id:'asc'}],
+    });
+    if(ready)return ready;
+    if(await tx.media.findFirst({where:{...match,status:'PENDING'},select:{id:true}}))
+     throw new ConflictException('Import de cette image déjà en cours');
+   }
    if(await tx.media.count({where:{ownerId:identity.userId,status:{not:'DELETED'}}})>=100)throw new ConflictException('Quota de fichiers atteint');
    const volume=await tx.media.aggregate({where:{ownerId:identity.userId,status:{not:'DELETED'}},_sum:{size:true}});if((volume._sum.size??0)+normalized.buffer.length>MEDIA_QUOTA_BYTES)throw new ConflictException('Quota volumétrique atteint');
    if(await tx.media.count({where:{ownerId:identity.userId,status:'PENDING'}})>=3)throw new ConflictException('Trop de transferts en attente');
-   await tx.media.create({data:{id,ownerId:identity.userId,purpose,bucket,key,mime:normalized.mime,size:normalized.buffer.length,sha256:createHash('sha256').update(normalized.buffer).digest('hex'),status:'PENDING'}});
+   await tx.media.create({data:{id,ownerId:identity.userId,purpose,bucket,key,mime:normalized.mime,size:normalized.buffer.length,sha256,status:'PENDING'}});
   });
-  await this.storage.put(bucket,key,normalized.buffer,normalized.mime);
+  if(existing)return {...existing,reused:true};
+  try{
+   await this.storage.put(bucket,key,normalized.buffer,normalized.mime);
+  }catch(error){
+   // The worker cleans up even if the remote write succeeded before a timeout.
+   await this.db.media.updateMany({where:{id,status:'PENDING'},data:{status:'DELETING'}});
+   throw error;
+  }
   const ready=await this.db.media.updateMany({where:{id,status:'PENDING'},data:{status:'READY'}});
   if(ready.count!==1){await this.storage.remove(bucket,key);throw new ConflictException('Transfert expiré');}
-  return this.db.media.findUniqueOrThrow({where:{id},select:view});
+  return {...await this.db.media.findUniqueOrThrow({where:{id},select:view}),reused:false};
+ }
+ async library(identity:AuthRequest['identity']){
+  const user=await this.db.user.findUnique({where:{id:identity.userId},include:{permissions:true}});
+  if(!user?.active||user.role!==identity.role)throw new ForbiddenException();
+  const purposes:Purpose[]=['PROFILE'];
+  if(user.role==='FARMER')purposes.push('PRODUCT');
+  if(can(user,'catalog.manage'))purposes.push('CATEGORY','BANNER');
+  if(can(user,'payment.operators.manage'))purposes.push('OPERATOR_LOGO');
+  const items=await this.db.media.findMany({
+   where:{ownerId:identity.userId,status:'READY',purpose:{in:purposes},mime:{in:['image/jpeg','image/png','image/webp']}},
+   select:{...view,bucket:true,key:true,_count:{select:{bindings:true,operatorLogos:true,productImages:true}}},
+   orderBy:[{createdAt:'desc'},{id:'desc'}],take:100,
+  });
+  return Promise.all(items.map(async ({bucket,key,_count,...item})=>({
+   ...item,uses:_count.bindings+_count.operatorLogos+_count.productImages,
+   url:await this.storage.url(bucket,key,true),expiresIn:60,
+  })));
  }
  async list(ownerId:string){return this.db.media.findMany({where:{ownerId,status:'READY'},select:view,orderBy:[{createdAt:'desc'},{id:'desc'}],take:100});}
  private async owned(ownerId:string,id:string){const m=await this.db.media.findFirst({where:{id,ownerId,status:'READY'}});if(!m)throw new NotFoundException();return m;}

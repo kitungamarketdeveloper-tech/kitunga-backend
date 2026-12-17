@@ -1,3 +1,4 @@
+import { GpsStationarySweep } from '../src/modules/alerts/gps-stationary-sweep';
 import { GpsSignalSweep } from '../src/modules/alerts/gps-signal-sweep';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { RegistersService } from '../src/modules/registers/registers.service';
@@ -616,7 +617,7 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const at=(longitude:number)=>({lastLatitude:-4.3,lastLongitude:longitude,lastAccuracy:10,locationObservedAt:new Date(),locationReceivedAt:new Date()});
   // CI-only location fixture, not an endpoint or bypass in production.
   await db.riderOperation.update({where:{userId:rider.id},data:{...at(15.3),available:true,zone:z.code}});
-  async function journey(oid:string){
+  async function journey(oid:string, duringDelivery?:(missionId:string)=>Promise<void>){
    await prep.change(fi,oid,{action:'START',requestId:randomUUID(),expectedRevision:0});
    await prep.change(fi,oid,{action:'READY',requestId:randomUUID(),expectedRevision:1});
    const m=await missions.assign(ai,oid,{riderId:rider.id,requestId:randomUUID()});
@@ -624,13 +625,58 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
    for(const [action,revision] of [['START_PICKUP',2],['ARRIVE_PICKUP',3],['ACK_PICKUP',4]] as const)await missions.journey(ri,m.id,{action,requestId:randomUUID(),expectedRevision:revision});
    await missions.farmerJourney(fi,oid,{missionId:m.id,requestId:randomUUID(),expectedRevision:5});
    await missions.journey(ri,m.id,{action:'START_DELIVERY',requestId:randomUUID(),expectedRevision:6});
+   await duringDelivery?.(m.id);
    await db.riderOperation.update({where:{userId:rider.id},data:at(15.4)});
    await missions.journey(ri,m.id,{action:'ARRIVE_DELIVERY',requestId:randomUUID(),expectedRevision:7});
    return m.id;
   }
   const riderPay = new RiderPayService(db, ledger);
   await riderPay.save(ai, 'USD', '125');
-  const missionId=await journey(orderId);
+  const missionId=await journey(orderId,async mid=>{
+   const leg=await db.missionEvent.findUniqueOrThrow({where:{missionId_revision:{missionId:mid,revision:7}}});
+   const start=leg.createdAt.getTime()+1000;
+   let clock=new Date(start+301_000);
+   const stationary=new GpsStationarySweep(db,()=>clock);
+   const episodes=()=>db.adminAlert.findMany({where:{source:'GPS_STATIONARY',missionId:mid},orderBy:{createdAt:'asc'}});
+   const sample=(seconds:number,latitude=-4.3,accuracy=10)=>({
+    missionId:mid,latitude,longitude:15.3,accuracy,
+    observedAt:new Date(start+seconds*1000),receivedAt:new Date(start+seconds*1000),
+   });
+   await db.missionTrackingPoint.deleteMany({where:{missionId:mid}});
+   // Samples from before the current leg do not establish a stop in this leg.
+   await db.missionTrackingPoint.createMany({data:[sample(-200),sample(-100),sample(0),sample(100)]});
+   clock=new Date(start+101_000);
+   await stationary.sweep();expect(await episodes()).toHaveLength(0);
+   await db.missionTrackingPoint.deleteMany({where:{missionId:mid}});
+   clock=new Date(start+301_000);
+   // A gap longer than two minutes or poor precision cannot confirm immobility.
+   await db.missionTrackingPoint.createMany({data:[sample(0),sample(10),sample(200),sample(300)]});
+   await stationary.sweep();expect(await episodes()).toHaveLength(0);
+   await db.missionTrackingPoint.deleteMany({where:{missionId:mid}});
+   await db.missionTrackingPoint.createMany({data:[sample(0),sample(100),sample(200,-4.3,26),sample(300)]});
+   await stationary.sweep();expect(await episodes()).toHaveLength(0);
+   await db.missionTrackingPoint.deleteMany({where:{missionId:mid}});
+   await db.missionTrackingPoint.createMany({data:[sample(0),sample(100),sample(200),sample(300)]});
+   await Promise.all([stationary.sweep(),stationary.sweep()]);
+   const [first]=await episodes();
+   expect(first).toMatchObject({status:'OPEN',missionId:mid,priority:2});
+   expect(await episodes()).toHaveLength(1);
+   await new AlertsService(db).acknowledge(ai,first.id);
+   await stationary.sweep();expect(await episodes()).toHaveLength(1);
+   clock=new Date(start+321_000);
+   await db.missionTrackingPoint.create({data:sample(320,-4.302)});
+   await stationary.sweep();expect((await episodes())[0].status).toBe('CLOSED');
+   // Repeated stationary samples produce a new episode, not a reopened one.
+   clock=new Date(start+621_000);
+   await db.missionTrackingPoint.createMany({data:[sample(420,-4.302),sample(520,-4.302),sample(620,-4.302)]});
+   await stationary.sweep();expect((await episodes()).map(a=>a.status)).toEqual(['CLOSED','OPEN']);
+   // Simulated future samples exist only in this disposable test database.
+   await db.missionTrackingPoint.deleteMany({where:{missionId:mid}});
+  });
+  // Close the synthetic episode after its synthetic creation timestamp, now outside a moving leg.
+  const lastStationary=await db.adminAlert.findFirstOrThrow({where:{source:'GPS_STATIONARY',missionId,status:'OPEN'}});
+  await new GpsStationarySweep(db,()=>new Date(lastStationary.createdAt.getTime()+1000)).sweep();
+  expect(await db.adminAlert.count({where:{source:'GPS_STATIONARY',missionId,status:{in:['OPEN','ACKNOWLEDGED']}}})).toBe(0);
   // Real SQL lifecycle on a disposable, paid and eligible mission.
   const gpsSweep=new GpsSignalSweep(db),gpsAlertService=new AlertsService(db);
   const gpsAlerts=()=>db.adminAlert.findMany({where:{source:'GPS_SIGNAL',missionId},orderBy:{createdAt:'asc'}});

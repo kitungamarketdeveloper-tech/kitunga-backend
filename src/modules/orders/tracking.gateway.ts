@@ -12,6 +12,16 @@ type Subscription={timer:ReturnType<typeof setInterval>;busy:boolean;id:string;s
 export class TrackingGateway implements OnGatewayConnection,OnGatewayDisconnect{
  private readonly subscriptions=new Map<string,Subscription>();
  private readonly sockets=new Set<string>();
+ private readonly revisions=new Map<string,number>();
+ private begin(id:string):number {
+  this.clear(id);
+  const revision=(this.revisions.get(id)??0)+1;
+  this.revisions.set(id,revision);
+  return revision;
+ }
+ private current(socket:Socket,revision:number):boolean {
+  return socket.connected&&this.revisions.get(socket.id)===revision;
+ }
  constructor(private readonly jwt:JwtService,private readonly svc:TrackingService,private readonly rate:AuthRateLimit){}
  private async principal(socket:Socket){
   const token=socket.handshake.auth?.token;
@@ -29,30 +39,32 @@ export class TrackingGateway implements OnGatewayConnection,OnGatewayDisconnect{
    if(!['CUSTOMER','RIDER','ADMIN'].includes(i.role))throw new Error('ROLE');
    if(!socket.connected)return;
    socket.on('subscribe',async(payload:unknown)=>{
+    const revision=this.begin(socket.id);
     try{
      if(!payload||typeof payload!=='object'||!('id' in payload)||typeof payload.id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.id))throw new Error('INPUT');
      const actor=await this.principal(socket);await this.rate.check('tracking-subscribe',actor.userId,12,60);
-     if(!socket.connected)return;
+     if(!this.current(socket,revision))return;
      const scope=actor.role as TrackingScope,id=payload.id;
      this.clear(socket.id);
      const sub:Subscription={id,scope,busy:false,timer:setInterval(()=>void this.tick(socket),10000)};
      this.subscriptions.set(socket.id,sub);
      await this.tick(socket,true);
-    }catch{socket.emit('tracking:error',{code:'UNAVAILABLE'});this.clear(socket.id);socket.disconnect(true);}
+    }catch{if(this.current(socket,revision)){socket.emit('tracking:error',{code:'UNAVAILABLE'});this.clear(socket.id);socket.disconnect(true);}}
    });
    socket.on('subscribe:fleet',async()=>{
+    const revision=this.begin(socket.id);
     try{
      const actor=await this.principal(socket);
      if(actor.role!=='ADMIN')throw new Error('ROLE');
      await this.rate.check('tracking-subscribe',actor.userId,12,60);
-     if(!socket.connected)return;
+     if(!this.current(socket,revision))return;
      this.clear(socket.id);
      const sub:Subscription={id:'',scope:'ADMIN',fleet:true,busy:false,timer:setInterval(()=>void this.tick(socket),10000)};
      this.subscriptions.set(socket.id,sub);
      await this.tick(socket,true);
-    }catch{socket.emit('tracking:error',{code:'UNAVAILABLE'});this.clear(socket.id);socket.disconnect(true);}
+    }catch{if(this.current(socket,revision)){socket.emit('tracking:error',{code:'UNAVAILABLE'});this.clear(socket.id);socket.disconnect(true);}}
    });
-   socket.on('unsubscribe',()=>this.clear(socket.id));
+   socket.on('unsubscribe',()=>this.begin(socket.id));
    socket.emit('tracking:ready',{intervalMs:10000});
   }catch{socket.disconnect(true);}
  }
@@ -66,5 +78,5 @@ export class TrackingGateway implements OnGatewayConnection,OnGatewayDisconnect{
   finally{s.busy=false;}
  }
  private clear(id:string){const s=this.subscriptions.get(id);if(s)clearInterval(s.timer);this.subscriptions.delete(id);}
- handleDisconnect(socket:Socket){this.clear(socket.id);this.sockets.delete(socket.id);}
+ handleDisconnect(socket:Socket){this.clear(socket.id);this.sockets.delete(socket.id);this.revisions.delete(socket.id);}
 }

@@ -40,5 +40,6 @@ jobs:
         run: |
           pnpm db:migrate
           pnpm test:e2e --runTestsByPath test/inventory-db.e2e-spec.ts
+          pnpm test:e2e --runTestsByPath test/admin-contract-db.e2e-spec.ts
       - run: pnpm build
       - run: docker build -t kitunga-backend:ci .

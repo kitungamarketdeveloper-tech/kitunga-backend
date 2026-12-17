@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
 import type { AuthRequest } from '../auth/auth.guard';
 import { AuthRateLimit } from '../auth/rate-limit.service';
+import { checkGoogleRouteBudget } from './google-route-budget';
 import { GoogleRoutesService } from './google-routes.service';
 import { authorizeTracking } from './tracking-access';
 import { TRACKING_STATES, routingTarget, trackingFresh, validPoint } from './tracking.policy';
@@ -60,9 +61,7 @@ export class MissionRouteService {
     if (!initial) return { status: 'UNAVAILABLE' as const, reason: 'NO_FRESH_ROUTE_TARGET' as const, route: null };
     if (!this.google.enabled) return { status: 'UNAVAILABLE' as const, reason: 'PROVIDER_DISABLED' as const, route: null };
     // Charged requests are explicitly bounded and never triggered by the fleet socket.
-    await this.rate.check('google-route-user', identity.userId, 6, 60);
-    await this.rate.check('google-route-project-minute', 'kitunga', 30, 60);
-    await this.rate.check('google-route-project-day', 'kitunga', 1000, 86_400);
+    await checkGoogleRouteBudget(this.rate, identity.userId);
     const route = await this.google.compute(initial.point, initial.target);
     if (!route) return { status: 'UNAVAILABLE' as const, reason: 'PROVIDER_UNAVAILABLE' as const, route: null };
 

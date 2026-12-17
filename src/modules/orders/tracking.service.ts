@@ -17,24 +17,25 @@ export class TrackingService{
   return {userId,sessionId,role:s.user.role,phone:s.user.phone};
  }
  async snapshot(i:Identity,id:string,scope:TrackingScope,withRoute=false,audit=false){
-  const data=await this.db.$transaction(async tx=>{
+  const read=(recordAudit:boolean)=>this.db.$transaction(async tx=>{
    await authorizeTracking(tx,i,scope);
    const m=await tx.riderMission.findFirst({where:scope==='CUSTOMER'?{orderId:id,order:{checkout:{customerId:i.userId}},status:{in:TRACKING_STATES}}:{id,...(scope==='RIDER'?{riderId:i.userId}:{})},include:{order:{include:{checkout:{select:{status:true,deliverySnapshot:true}},preparation:true}},currentOperation:true,rider:{select:{active:true,role:true}}}});
    if(!m){
-    if(scope==='CUSTOMER'&&await tx.farmerOrder.findFirst({where:{id,checkout:{customerId:i.userId}},select:{id:true}}))return {mission:null,point:null,target:null};
+    if(scope==='CUSTOMER'&&await tx.farmerOrder.findFirst({where:{id,checkout:{customerId:i.userId}},select:{id:true}}))return {mission:null,missionId:null,revision:null,point:null,target:null};
     throw new NotFoundException();
    }
-   if(audit&&scope==='ADMIN')await tx.accessAudit.create({data:{actorId:i.userId,targetId:m.id,action:'MISSION_TRACKING_READ',details:{}}});
-   const usable=m.order.checkout.status==='PAID_ESCROW'&&m.order.preparation?.status==='READY'&&m.currentOperation?.userId===m.riderId&&m.rider.active&&m.rider.role==='RIDER'&&TRACKING_STATES.includes(m.status)&&(scope!=='CUSTOMER'||CUSTOMER_TRACKING_STATES.includes(m.status));
+   if(recordAudit&&scope==='ADMIN')await tx.accessAudit.create({data:{actorId:i.userId,targetId:m.id,action:'MISSION_TRACKING_READ',details:{}}});
+   const usable=!m.closedAt&&m.order.checkout.status==='PAID_ESCROW'&&m.order.preparation?.status==='READY'&&m.currentOperation?.userId===m.riderId&&m.rider.active&&m.rider.role==='RIDER'&&TRACKING_STATES.includes(m.status)&&(scope!=='CUSTOMER'||CUSTOMER_TRACKING_STATES.includes(m.status));
    const mission={reference:m.reference,status:m.status,...(scope==='CUSTOMER'?{}:{id:m.id})};
-   if(!usable)return {mission,point:null,target:null};
+   if(!usable)return {mission,missionId:m.id,revision:m.revision,point:null,target:null};
    const start=scope==='CUSTOMER'?await tx.missionEvent.findFirst({where:{missionId:m.id,action:'START_DELIVERY'},select:{createdAt:true}}):null;
-   if(scope==='CUSTOMER'&&!start)return {mission,point:null,target:null};
+   if(scope==='CUSTOMER'&&!start)return {mission,missionId:m.id,revision:m.revision,point:null,target:null};
    const p=await tx.missionTrackingPoint.findFirst({where:{missionId:m.id,...(start?{observedAt:{gte:start.createdAt},receivedAt:{gte:start.createdAt}}:{})},orderBy:{observedAt:'desc'}});
    const targetType=routingTarget(m.status);
    const target=targetType==='PICKUP'?m.order.pickupSnapshot:targetType==='DELIVERY'?m.order.checkout.deliverySnapshot:null;
-   return {mission,point:p,target:validPoint(target)?target:null};
+   return {mission,missionId:m.id,revision:m.revision,point:p,target:validPoint(target)?target:null};
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
+  const data=await read(audit);
   const p=data.point,now=new Date(),fresh=!!p&&trackingFresh(p,now);
   let point:TrackingPoint|null=p;
   // Short-lived immutable point cache; only after current DB authorization and point selection.
@@ -42,11 +43,21 @@ export class TrackingService{
    const key='kitunga:tracking:point:'+p.id.toString();
    try{const raw=await this.redis.client.get(key);if(raw){const c=JSON.parse(raw) as {latitude:number;longitude:number;accuracy:number|null;observedAt:string;receivedAt:string};if(validPoint(c)&&c.observedAt===p.observedAt.toISOString()&&c.receivedAt===p.receivedAt.toISOString())point={...c,observedAt:p.observedAt,receivedAt:p.receivedAt};}else await this.redis.client.set(key,JSON.stringify({latitude:p.latitude,longitude:p.longitude,accuracy:p.accuracy,observedAt:p.observedAt,receivedAt:p.receivedAt}),'EX',60);}catch{/* database fallback */}
   }
-  const route=withRoute&&fresh&&point&&data.target&&p?await this.routing.route(p.missionId+':'+p.id+':'+data.mission?.status,point,data.target):null;
-  // Never label a stale point or a failed routing response as live.
+  let route = null;
+  let current = data;
+  if(withRoute&&fresh&&point&&data.target&&p){
+   route=await this.routing.route(i.userId,point,data.target);
+   // Reauthorize after the provider call, including failed/limited calculations.
+   current=await read(false);
+   if(current.missionId!==data.missionId||current.revision!==data.revision||
+      current.point?.id!==p.id||current.target?.latitude!==data.target.latitude||
+      current.target?.longitude!==data.target.longitude)route=null;
+   point=current.point;
+  }
   const stillFresh=!!point&&trackingFresh(point,new Date());
-  return {mission:data.mission,location:stillFresh&&point?trackingView(point,scope==='CUSTOMER'):null,locationStatus:stillFresh?'LIVE':p?'STALE':'UNAVAILABLE',lastObservedAt:p?.observedAt??null,
-   routing:stillFresh&&route?{provider:'OSRM',...route,estimatedArrivalAt:new Date(Date.parse(route.calculatedAt)+route.durationSeconds*1000)}:null};
+  return {mission:current.mission,location:stillFresh&&point?trackingView(point,scope==='CUSTOMER'):null,
+   locationStatus:stillFresh?'LIVE':current.point?'STALE':'UNAVAILABLE',lastObservedAt:current.point?.observedAt??null,
+   routing:stillFresh&&route?{...route,estimatedArrivalAt:new Date(Date.parse(route.calculatedAt)+route.durationSeconds*1000)}:null};
  }
  async history(i:Identity,id:string,limit:number,before?:string){
   return this.db.$transaction(async tx=>{

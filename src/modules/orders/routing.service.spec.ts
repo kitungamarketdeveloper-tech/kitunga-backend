@@ -1,11 +1,48 @@
 import { RoutingService } from './routing.service';
-import type { Environment } from '../../config/environment';
-import type { RedisService } from '../../database/redis.service';
-describe('Routing adapter',()=>{
- const from={latitude:-4.3,longitude:15.3},to={latitude:-4.4,longitude:15.4};
- function fixture(url?:string){const cache={client:{get:jest.fn().mockResolvedValue(null),set:jest.fn().mockResolvedValue('OK')}};return {cache,svc:new RoutingService({routingOsrmUrl:url} as Environment,cache as unknown as RedisService)};}
- afterEach(()=>jest.restoreAllMocks());
- it('does not request a route when disabled',async()=>{const fetcher=jest.spyOn(global,'fetch');expect(await fixture().svc.route('key',from,to)).toBeNull();expect(fetcher).not.toHaveBeenCalled();});
- it('uses longitude first, a configured host, no redirect and a short cache',async()=>{const {svc,cache}=fixture('http://osrm:5000');const fetcher=jest.spyOn(global,'fetch').mockResolvedValue(new Response(JSON.stringify({code:'Ok',routes:[{distance:2000,duration:400}]})));expect(await svc.route('key',from,to)).toMatchObject({roadDistanceMeters:2000,durationSeconds:400});const [url,options]=fetcher.mock.calls[0];expect(String(url)).toContain('http://osrm:5000/route/v1/driving/15.3,-4.3;15.4,-4.4');expect(options?.redirect).toBe('error');expect(cache.client.set).toHaveBeenCalledWith(expect.any(String),expect.any(String),'EX',30);});
- it('returns null when routing fails rather than fabricating an ETA',async()=>{jest.spyOn(global,'fetch').mockRejectedValue(new Error('offline'));expect(await fixture('http://osrm:5000').svc.route('key',from,to)).toBeNull();});
+import type { GoogleRoutesService } from './google-routes.service';
+import type { AuthRateLimit } from '../auth/rate-limit.service';
+
+describe('Individual Google routing adapter', () => {
+  const from = { latitude: -4.3, longitude: 15.3 };
+  const to = { latitude: -4.4, longitude: 15.4 };
+  function fixture() {
+    const result = { provider: 'GOOGLE_ROUTES', travelMode: 'DRIVE', roadDistanceMeters: 2000,
+      durationSeconds: 400, calculatedAt: new Date().toISOString(), encodedPolyline: 'private-polyline' };
+    const google = { enabled: true, compute: jest.fn().mockResolvedValue(result) };
+    const rate = { check: jest.fn().mockResolvedValue(undefined) };
+    return { result, google, rate, service: new RoutingService(google as unknown as GoogleRoutesService, rate as unknown as AuthRateLimit) };
+  }
+
+  it('shares the admin quota, and returns only road estimates', async () => {
+    const { service, google, rate, result } = fixture();
+    const response = await service.route('buyer', from, to);
+    expect(response).toEqual({ provider: 'GOOGLE_ROUTES', travelMode: 'DRIVE', roadDistanceMeters: 2000,
+      durationSeconds: 400, calculatedAt: result.calculatedAt });
+    expect(response).not.toHaveProperty('encodedPolyline');
+    expect(rate.check.mock.calls).toEqual([
+      ['google-route-user','buyer',6,60],
+      ['google-route-project-minute','kitunga',30,60],
+      ['google-route-project-day','kitunga',1000,86400],
+    ]);
+    expect(google.compute).toHaveBeenCalledWith(from,to);
+  });
+
+  it('does not spend quota when disabled or coordinates are invalid', async () => {
+    const { service, google, rate } = fixture();
+    google.enabled = false;
+    expect(await service.route('buyer',from,to)).toBeNull();
+    google.enabled = true;
+    expect(await service.route('buyer',{latitude:91,longitude:15},to)).toBeNull();
+    expect(rate.check).not.toHaveBeenCalled();
+    expect(google.compute).not.toHaveBeenCalled();
+  });
+
+  it('keeps GPS usable when quota or provider is unavailable', async () => {
+    const { service, google, rate } = fixture();
+    rate.check.mockRejectedValueOnce(new Error('quota unavailable'));
+    expect(await service.route('buyer',from,to)).toBeNull();
+    expect(google.compute).not.toHaveBeenCalled();
+    google.compute.mockResolvedValueOnce(null);
+    expect(await service.route('buyer',from,to)).toBeNull();
+  });
 });

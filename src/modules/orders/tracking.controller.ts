@@ -29,3 +29,12 @@ export class AdminTrackingController{
  @Get(':id/tracking') @Header('Cache-Control','private, no-store') async get(@Req() r:AuthRequest,@Param('id',ParseUUIDPipe) id:string,@Query() q:TrackingQuery){await this.rate.check('tracking-read',r.identity.userId,60,60);return this.svc.snapshot(r.identity,id,'ADMIN',q.route==='true',true);}
  @Get(':id/tracking/history') @Header('Cache-Control','private, no-store') async history(@Req() r:AuthRequest,@Param('id',ParseUUIDPipe) id:string,@Query() q:HistoryQuery){await this.rate.check('tracking-history',r.identity.userId,30,60);return this.svc.history(r.identity,id,q.limit,q.before);}
 }
+
+class FleetQuery{
+ @IsOptional() @Matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i) after?:string;
+}
+@ApiTags('Supervision Admin') @ApiBearerAuth() @UseGuards(AuthGuard,PermissionsGuard) @RequirePermission('riders.location.read') @Controller('admin/tracking')
+export class AdminFleetController{
+ constructor(private readonly svc:TrackingService,private readonly rate:AuthRateLimit){}
+ @Get('fleet') @Header('Cache-Control','private, no-store') async fleet(@Req() r:AuthRequest,@Query() q:FleetQuery){await this.rate.check('tracking-fleet',r.identity.userId,60,60);return this.svc.fleet(r.identity,q.after);}
+}

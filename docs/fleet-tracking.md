@@ -1,0 +1,2 @@
+# Supervision des livraisons
+GET /api/v1/admin/tracking/fleet?after=<uuid> : registre des missions non clôturées, 200 par page, curseur nextAfter. ADMIN avec MFA, missions.read et riders.location.read. Position exacte uniquement si mission éligible et point frais (60 s). Aucun GPS périmé affiché. Pas de données personnelles client. Limite 60 requêtes/minute par utilisateur, audit de chaque lecture. Première étape REST ; flux temps réel et interface à intégrer ensuite.

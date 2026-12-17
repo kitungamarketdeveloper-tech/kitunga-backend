@@ -4,6 +4,7 @@ import { Socket } from 'socket.io';
 import type { IncomingMessage } from 'node:http';
 import { AuthRateLimit } from '../auth/rate-limit.service';
 import { TrackingService,type TrackingScope } from './tracking.service';
+import { FleetTrackingService } from './fleet-tracking.service';
 type Subscription={timer:ReturnType<typeof setInterval>;busy:boolean;id:string;scope:TrackingScope;fleet?:boolean};
 @WebSocketGateway({namespace:'/tracking',transports:['websocket'],maxHttpBufferSize:4096,allowRequest:(req:IncomingMessage,cb:(err:string|null,success:boolean)=>void)=>{
  const origin=req.headers.origin;const allowed=(process.env.CORS_ORIGINS??'').split(',').map(v=>v.trim());
@@ -22,7 +23,7 @@ export class TrackingGateway implements OnGatewayConnection,OnGatewayDisconnect{
  private current(socket:Socket,revision:number):boolean {
   return socket.connected&&this.revisions.get(socket.id)===revision;
  }
- constructor(private readonly jwt:JwtService,private readonly svc:TrackingService,private readonly rate:AuthRateLimit){}
+ constructor(private readonly jwt:JwtService,private readonly svc:TrackingService,private readonly rate:AuthRateLimit,private readonly fleet: FleetTrackingService){}
  private async principal(socket:Socket){
   const token=socket.handshake.auth?.token;
   if(typeof token!=='string'||token.length>4096)throw new Error('AUTH');
@@ -72,7 +73,7 @@ export class TrackingGateway implements OnGatewayConnection,OnGatewayDisconnect{
   const s=this.subscriptions.get(socket.id);if(!s||s.busy||!socket.connected)return;s.busy=true;
   try{
    const i=await this.principal(socket);
-   const payload=s.fleet?await this.svc.fleet(i,undefined,audit):await this.svc.snapshot(i,s.id,s.scope,false,audit);
+   const payload=s.fleet?await this.fleet.stream(i,audit):await this.svc.snapshot(i,s.id,s.scope,false,audit);
    if(socket.connected&&this.subscriptions.get(socket.id)===s)socket.emit(s.fleet?'tracking:fleet': 'tracking:update',payload);
   }catch{if(this.subscriptions.get(socket.id)===s){socket.emit('tracking:error',{code:'UNAVAILABLE'});this.clear(socket.id);socket.disconnect(true);}}
   finally{s.busy=false;}

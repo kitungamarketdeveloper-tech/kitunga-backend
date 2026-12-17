@@ -2,8 +2,6 @@ x-backend: &backend
   image: kitunga-backend:local
   build:
     context: .
-    args:
-      REQUIRE_LOCKFILE: ${REQUIRE_LOCKFILE:-1}
   init: true
   security_opt:
     - no-new-privileges:true

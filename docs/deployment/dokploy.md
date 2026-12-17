@@ -28,7 +28,7 @@ Pour l'authentification Admin, définir EMAIL_PROVIDER=resend, RESEND_API_KEY et
 SMS : SMS_PROVIDER=twilio, TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID et TWILIO_API_KEY_SECRET (recommandé) ou TWILIO_AUTH_TOKEN ; TWILIO_MESSAGING_SERVICE_SID ou TWILIO_FROM_NUMBER, pas les deux. Voir [configuration](../security/financial-pin.md). Vérifier permissions géographiques RDC, expéditeur et réception réelle avant production.
 
 ## Configuration complète
-Utiliser `.env.production.example` comme liste de variables, sans déposer le fichier rempli dans Git. `REQUIRE_LOCKFILE=1` est la valeur de déploiement : une image sans lockfile n'est pas une version reproductible. L'exception 0 est réservée au bootstrap CI.
+Utiliser `.env.production.example` comme liste de variables, sans déposer le fichier rempli dans Git. Le fichier `pnpm-lock.yaml` est versionné. La CI et Docker exigent `pnpm install --frozen-lockfile` ; il n'existe plus d'exception de bootstrap. Toute modification des dépendances doit inclure le lockfile généré avec la version pnpm du package.json. Les images de base restent identifiées par tags, et devront être verrouillées par digest si une reproductibilité binaire stricte est exigée.
 
 | Service | Port interne | Exposition |
 |---|---:|---|

@@ -47,7 +47,7 @@ export class GpsStationarySweep {
             AND gps."receivedAt" BETWEEN ${cutoff} AND ${now}
             AND gps."observedAt" BETWEEN ${cutoff} AND ${future}
             AND gps.accuracy BETWEEN 0 AND ${STATIONARY_MAX_ACCURACY_METERS}
-            AND gps."observedAt" >= leg."createdAt" + INTERVAL '5 minutes'
+            AND gps."observedAt" >= leg."createdAt" + (${STATIONARY_DURATION_MS}::double precision * INTERVAL '1 millisecond')
         ), stationary AS MATERIALIZED (
           SELECT c."missionId"
           FROM candidates c
@@ -55,24 +55,24 @@ export class GpsStationarySweep {
             SELECT "observedAt" AS "startAt"
             FROM mission_tracking_points
             WHERE "missionId"=c."missionId"
-              AND "observedAt" >= GREATEST(c."legStart", c."anchorAt" - INTERVAL '7 minutes')
-              AND "observedAt" <= c."anchorAt" - INTERVAL '5 minutes'
+              AND "observedAt" >= GREATEST(c."legStart", c."anchorAt" - (${STATIONARY_DURATION_MS + STATIONARY_MAX_GAP_MS}::double precision * INTERVAL '1 millisecond'))
+              AND "observedAt" <= c."anchorAt" - (${STATIONARY_DURATION_MS}::double precision * INTERVAL '1 millisecond')
             ORDER BY "observedAt" DESC LIMIT 1
-          ) start ON true
+          ) baseline ON true
           JOIN LATERAL (
             SELECT count(*) >= 4 AND COALESCE(bool_and(
               s.accuracy IS NOT NULL AND s.accuracy BETWEEN 0 AND ${STATIONARY_MAX_ACCURACY_METERS}
               AND s."receivedAt" <= ${now}
               AND ST_DWithin(kitunga_geography(s.longitude,s.latitude),
                 kitunga_geography(c.longitude,c.latitude),${STATIONARY_RADIUS_METERS}::double precision,true)
-              AND (s.previous IS NULL OR s."observedAt"-s.previous <= INTERVAL '120 seconds')
+              AND (s.previous IS NULL OR s."observedAt"-s.previous <= (${STATIONARY_MAX_GAP_MS}::double precision * INTERVAL '1 millisecond'))
             ),false) AS confirmed
             FROM (
               SELECT latitude,longitude,accuracy,"observedAt","receivedAt",
                 lag("observedAt") OVER (ORDER BY "observedAt") AS previous
               FROM mission_tracking_points
               WHERE "missionId"=c."missionId"
-                AND "observedAt" BETWEEN start."startAt" AND c."anchorAt"
+                AND "observedAt" BETWEEN baseline."startAt" AND c."anchorAt"
             ) s
           ) evidence ON evidence.confirmed
         ), closed AS (

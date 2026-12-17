@@ -643,6 +643,12 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
     observedAt:new Date(start+seconds*1000),receivedAt:new Date(start+seconds*1000),
    });
    await db.missionTrackingPoint.deleteMany({where:{missionId:mid}});
+   // Samples from before the current leg do not establish a stop in this leg.
+   await db.missionTrackingPoint.createMany({data:[sample(-200),sample(-100),sample(0),sample(100)]});
+   clock=new Date(start+101_000);
+   await stationary.sweep();expect(await episodes()).toHaveLength(0);
+   await db.missionTrackingPoint.deleteMany({where:{missionId:mid}});
+   clock=new Date(start+301_000);
    // A gap longer than two minutes or poor precision cannot confirm immobility.
    await db.missionTrackingPoint.createMany({data:[sample(0),sample(10),sample(200),sample(300)]});
    await stationary.sweep();expect(await episodes()).toHaveLength(0);
@@ -667,7 +673,9 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
    // Simulated future samples exist only in this disposable test database.
    await db.missionTrackingPoint.deleteMany({where:{missionId:mid}});
   });
-  await new GpsStationarySweep(db).sweep();
+  // Close the synthetic episode after its synthetic creation timestamp, now outside a moving leg.
+  const lastStationary=await db.adminAlert.findFirstOrThrow({where:{source:'GPS_STATIONARY',missionId,status:'OPEN'}});
+  await new GpsStationarySweep(db,()=>new Date(lastStationary.createdAt.getTime()+1000)).sweep();
   expect(await db.adminAlert.count({where:{source:'GPS_STATIONARY',missionId,status:{in:['OPEN','ACKNOWLEDGED']}}})).toBe(0);
   // Real SQL lifecycle on a disposable, paid and eligible mission.
   const gpsSweep=new GpsSignalSweep(db),gpsAlertService=new AlertsService(db);

@@ -634,7 +634,12 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   // Real SQL lifecycle on a disposable, paid and eligible mission.
   const gpsSweep=new GpsSignalSweep(db),gpsAlertService=new AlertsService(db);
   const gpsAlerts=()=>db.adminAlert.findMany({where:{source:'GPS_SIGNAL',missionId},orderBy:{createdAt:'asc'}});
+  // The rider-operation trigger records a fresh point during journey().
+  // Remove only disposable test samples to simulate an actual loss of signal.
+  expect(await db.missionTrackingPoint.count({where:{missionId}})).toBeGreaterThan(0);
+  await db.missionTrackingPoint.deleteMany({where:{missionId}});
   await gpsSweep.sweep();
+  expect(await db.gpsSignalWatch.findUnique({where:{missionId}})).not.toBeNull();
   expect(await gpsAlerts()).toHaveLength(0);
   const ageWatch=()=>db.gpsSignalWatch.update({where:{missionId},data:{
     firstSeenAt:new Date(Date.now()-125_000),lastSeenAt:new Date(Date.now()-60_000),

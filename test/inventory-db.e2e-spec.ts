@@ -1,5 +1,4 @@
 import { GpsSignalSweep } from '../src/modules/alerts/gps-signal-sweep';
-import { AlertsService } from '../src/modules/alerts/alerts.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { RegistersService } from '../src/modules/registers/registers.service';
 import { DashboardService } from '../src/modules/dashboard/dashboard.service';
@@ -633,7 +632,7 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await riderPay.save(ai, 'USD', '125');
   const missionId=await journey(orderId);
   // Real SQL lifecycle on a disposable, paid and eligible mission.
-  const gpsSweep=new GpsSignalSweep(db),alerts=new AlertsService(db);
+  const gpsSweep=new GpsSignalSweep(db),gpsAlertService=new AlertsService(db);
   const gpsAlerts=()=>db.adminAlert.findMany({where:{source:'GPS_SIGNAL',missionId},orderBy:{createdAt:'asc'}});
   await gpsSweep.sweep();
   expect(await gpsAlerts()).toHaveLength(0);
@@ -645,7 +644,7 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const [firstGpsAlert]=await gpsAlerts();
   expect(firstGpsAlert).toMatchObject({status:'OPEN',priority:2,missionId});
   expect(await gpsAlerts()).toHaveLength(1);
-  const acknowledged=await alerts.acknowledge(ai,firstGpsAlert.id);
+  const acknowledged=await gpsAlertService.acknowledge(ai,firstGpsAlert.id);
   expect(acknowledged.status).toBe('ACKNOWLEDGED');
   await gpsSweep.sweep();
   expect(await gpsAlerts()).toHaveLength(1);

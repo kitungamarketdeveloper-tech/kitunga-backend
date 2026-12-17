@@ -13,8 +13,3 @@ export function trackingView(p:TrackingPoint,customer:boolean){
  return {latitude:customer?Math.round(p.latitude*1000)/1000:p.latitude,longitude:customer?Math.round(p.longitude*1000)/1000:p.longitude,accuracy:customer?null:p.accuracy,observedAt:p.observedAt,receivedAt:p.receivedAt,approximate:customer};
 }
 export function routingTarget(status:string){return ['EN_ROUTE_PICKUP','AT_PICKUP','PICKUP_ACKNOWLEDGED'].includes(status)?'PICKUP':status==='IN_TRANSIT'?'DELIVERY':null;}
-export function parseOsrm(value:unknown){
- const v=value as {code?:unknown;routes?:{distance?:unknown;duration?:unknown}[]}|null;
- const r=v?.routes?.[0];if(v?.code!=='Ok'||!r||typeof r.distance!=='number'||typeof r.duration!=='number'||!Number.isFinite(r.distance)||!Number.isFinite(r.duration)||r.distance<0||r.distance>20000000||r.duration<0||r.duration>604800)return null;
- return {roadDistanceMeters:Math.round(r.distance),durationSeconds:Math.ceil(r.duration)};
-}

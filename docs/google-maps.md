@@ -12,7 +12,8 @@ Variables: GOOGLE_ROUTES_API_KEY exclusivement backend; clé Google Cloud restre
 
 ## Compatibilité
 
-ROUTING_OSRM_URL demeure provisoirement pour les endpoints de tracking individuel existants, sans changement de contrat Market/Rider. Le nouvel endpoint Google ne dépend pas d'OSRM et ne bascule pas silencieusement vers OSRM. Migration des clients et suppression de l'ancien fournisseur après recette. Le calcul de tarification existant n'est pas modifié automatiquement.
+Le backend utilise uniquement Google Routes, y compris GET tracking?route=true pour Market, Rider et Admin. Les champs roadDistanceMeters, durationSeconds, calculatedAt et estimatedArrivalAt sont conservés; provider devient GOOGLE_ROUTES et travelMode DRIVE est ajouté. Aucun résultat Google n'est stocké dans Redis ou PostgreSQL. Les clés de quota sont partagées avec POST admin/missions/:id/route. En cas de quota épuisé ou fournisseur indisponible, le GPS reste utilisable et routing vaut null. Le flux WebSocket/SSE et le polling normal utilisent route=false. Les clients mobiles doivent être vérifiés pour éviter le polling payant et accepter la nouvelle valeur provider. Le suivi Market conserve ses coordonnées approximatives et ne retourne pas de polyligne exacte. Retirer ROUTING_OSRM_URL de Dokploy. Le calcul de tarification existant n'est pas modifié automatiquement.
+La détection d'écarts globale sur une route Google nécessite une validation des conditions d'utilisation applicables et un budget dédié; elle n'est pas activée par cette migration.
 
 ## Frontend à intégrer
 

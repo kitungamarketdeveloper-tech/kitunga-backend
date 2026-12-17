@@ -902,6 +902,8 @@ model RiderMission {
  replacesMissionId String? @unique
  events MissionEvent[]
  trackingPoints MissionTrackingPoint[]
+ gpsSignalWatch GpsSignalWatch?
+ gpsAlerts AdminAlert[]
  otpIssues DeliveryOtpIssue[]
  otpAttempts DeliveryOtpAttempt[]
  deliveryProof DeliveryProof?
@@ -1442,6 +1444,8 @@ model AdminAlert {
   id String @id @default(dbgenerated("gen_random_uuid()::text"))
   source String
   sourceId String
+  missionId String?
+  mission RiderMission? @relation(fields:[missionId],references:[id],onDelete:Restrict)
   priority Int
   status String @default("OPEN")
   createdAt DateTime
@@ -1450,6 +1454,7 @@ model AdminAlert {
   closedAt DateTime?
   @@unique([source,sourceId], map:"admin_alert_source_key")
   @@index([source,status,priority,createdAt,id], map:"admin_alert_queue_idx")
+  @@index([missionId], map:"admin_alert_mission_idx")
   @@map("admin_alerts")
 }
 
@@ -1460,4 +1465,12 @@ model RegisterPreference {
   currency String
   updatedAt DateTime @updatedAt
   @@map("register_preferences")
+}
+
+model GpsSignalWatch {
+  missionId String @id
+  mission RiderMission @relation(fields:[missionId],references:[id],onDelete:Restrict)
+  firstSeenAt DateTime
+  lastSeenAt DateTime
+  @@map("gps_signal_watch")
 }

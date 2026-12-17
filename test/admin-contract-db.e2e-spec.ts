@@ -8,6 +8,7 @@ import { configureApp } from '../src/bootstrap';
 import { validateEnvironment } from '../src/config/environment';
 import { AuthGuard } from '../src/modules/auth/auth.guard';
 import { PermissionsGuard } from '../src/modules/roles/permissions.guard';
+import { GpsSignalSweep } from '../src/modules/alerts/gps-signal-sweep';
 import { AdminFleetController } from '../src/modules/orders/fleet-tracking.controller';
 import { FleetSummaryService } from '../src/modules/orders/fleet-summary.service';
 import { FleetTrackingService } from '../src/modules/orders/fleet-tracking.service';
@@ -70,6 +71,15 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await get('admin/alerts',limited).expect(403);
   await get('admin/audit',limited).expect(403);
   await get('admin/security/login-events',limited).expect(403);
+ });
+ it('isolates GPS alert source with both location and mission permissions',async()=>{
+  const missionOnly=await actor(['alerts.read','alerts.acknowledge','missions.read']);
+  const gpsReader=await actor(['alerts.read','alerts.acknowledge','missions.read','riders.location.read']);
+  await get('admin/alerts?source=GPS_SIGNAL',missionOnly).expect(403);
+  await get('admin/alerts?source=GPS_SIGNAL',gpsReader).expect(200);
+  await get('admin/alerts?source=GPS_SIGNAL',noMfa).expect(401);
+  const result=await new GpsSignalSweep(db).sweep();
+  expect(result).toMatchObject({opened:expect.any(Number),closed:expect.any(Number)});
  });
  it('returns global fleet aggregates through real SQL and guards',async()=>{
   await get('admin/tracking/fleet/summary').expect(401);

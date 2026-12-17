@@ -9,6 +9,7 @@ const permissions = {
   DISPUTE: 'disputes.read',
   RECONCILIATION: 'reconciliation.read',
   GPS_SIGNAL: 'missions.read',
+  GPS_STATIONARY: 'missions.read',
 } as const;
 export const sources = Object.keys(permissions) as Array<keyof typeof permissions>;
 type Identity = AuthRequest['identity'];
@@ -27,7 +28,7 @@ export class AlertsService {
     if (i.role !== 'ADMIN' || !s.mfaVerifiedAt || !can(s.user, 'alerts.read')
       || (write && !can(s.user, 'alerts.acknowledge'))) throw new ForbiddenException();
     const allowed = sources.filter(source => can(s.user, permissions[source]) &&
-      (source !== 'GPS_SIGNAL' || can(s.user, 'riders.location.read')));
+      (!source.startsWith('GPS_') || can(s.user, 'riders.location.read')));
     if (!allowed.length) throw new ForbiddenException();
     return allowed;
   }

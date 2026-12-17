@@ -1,3 +1,5 @@
+import { GpsSignalSweep } from '../src/modules/alerts/gps-signal-sweep';
+import { AlertsService } from '../src/modules/alerts/alerts.service';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { RegistersService } from '../src/modules/registers/registers.service';
 import { DashboardService } from '../src/modules/dashboard/dashboard.service';
@@ -630,6 +632,39 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const riderPay = new RiderPayService(db, ledger);
   await riderPay.save(ai, 'USD', '125');
   const missionId=await journey(orderId);
+  // Real SQL lifecycle on a disposable, paid and eligible mission.
+  const gpsSweep=new GpsSignalSweep(db),alerts=new AlertsService(db);
+  const gpsAlerts=()=>db.adminAlert.findMany({where:{source:'GPS_SIGNAL',missionId},orderBy:{createdAt:'asc'}});
+  await gpsSweep.sweep();
+  expect(await gpsAlerts()).toHaveLength(0);
+  const ageWatch=()=>db.gpsSignalWatch.update({where:{missionId},data:{
+    firstSeenAt:new Date(Date.now()-125_000),lastSeenAt:new Date(Date.now()-60_000),
+  }});
+  await ageWatch();
+  await Promise.all([gpsSweep.sweep(),gpsSweep.sweep()]);
+  const [firstGpsAlert]=await gpsAlerts();
+  expect(firstGpsAlert).toMatchObject({status:'OPEN',priority:2,missionId});
+  expect(await gpsAlerts()).toHaveLength(1);
+  const acknowledged=await alerts.acknowledge(ai,firstGpsAlert.id);
+  expect(acknowledged.status).toBe('ACKNOWLEDGED');
+  await gpsSweep.sweep();
+  expect(await gpsAlerts()).toHaveLength(1);
+  // Restore a fresh valid sample, then simulate loss by aging the observation.
+  const freshTime=new Date();
+  const gpsPoint=await db.missionTrackingPoint.create({data:{
+    missionId,latitude:-4.3,longitude:15.4,accuracy:10,observedAt:freshTime,receivedAt:freshTime,
+  }});
+  await gpsSweep.sweep();
+  expect((await gpsAlerts())[0]).toMatchObject({status:'CLOSED',acknowledgedBy:ai.userId});
+  expect(await db.gpsSignalWatch.findUnique({where:{missionId}})).toBeNull();
+  // Age the watch between two scans rather than waiting two minutes.
+  await db.missionTrackingPoint.delete({where:{id:gpsPoint.id}});
+  await gpsSweep.sweep();
+  await ageWatch();
+  await gpsSweep.sweep();
+  expect((await gpsAlerts()).map(a=>a.status).sort()).toEqual(['CLOSED','OPEN']);
+  expect(new Set((await gpsAlerts()).map(a=>a.sourceId)).size).toBe(2);
+
   await expect(db.$transaction(tx=>escrow.releaseInTransaction(tx,missionId))).rejects.toThrow();
   const confirmation=new DeliveryConfirmationService(db,{jwtSecret:'ci-only',pepper:'ci-only',sms:'mock'},rate,escrow);
   // SMS delivery simulated by the mock; the known code is set only in this
@@ -643,6 +678,8 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   const issueId=await issue(missionId),command={requestId:randomUUID(),issueId,expectedRevision:8,code:'0123'};
   const verified=await Promise.all([confirmation.verify(ri,missionId,command),confirmation.verify(ri,missionId,command)]);
   expect(verified.every(v=>v.verified)).toBe(true);
+  await gpsSweep.sweep();
+  expect((await gpsAlerts()).every(a=>a.status==='CLOSED')).toBe(true);
   expect(verified.map(v=>v.replayed).sort()).toEqual([false,true]);
   expect((await db.checkout.findUniqueOrThrow({where:{id:a.x.id}})).status).toBe('COMPLETED');
   const inbox = new NotificationsService(db);

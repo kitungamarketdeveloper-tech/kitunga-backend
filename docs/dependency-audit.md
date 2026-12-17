@@ -1,0 +1,4 @@
+# Audit de sécurité des dépendances
+La CI dédiée examine le lockfile pnpm versionné sans exécuter de scripts des dépendances. Une vulnérabilité high/critical dans l'arbre de production, ou critical dans l'arbre complet, fait échouer le contrôle. Les autres résultats sont visibles et doivent être analysés; une erreur réseau ou du registre ne constitue pas un audit réussi.
+Ne pas utiliser de correction forcée automatique : vérifier la portée de chaque avis, sélectionner une mise à jour compatible, régénérer le lockfile avec pnpm 10.11.0 et exécuter les tests, migrations et smoke Docker avant fusion. Aucun secret applicatif n'est requis. Ne jamais exposer de jeton de registre dans les journaux.
+La protection des branches doit être configurée par l'administrateur du dépôt pour rendre ce contrôle obligatoire. Cet audit ne remplace ni la revue de code, ni les tests d'intrusion, ni un scan des images de base et des paquets système.

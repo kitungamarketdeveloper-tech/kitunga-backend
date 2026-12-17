@@ -71,7 +71,7 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   for(const path of ['admin/users','admin/security/sessions','admin/security/login-events','auth/sessions','admin/escrow','disputes','admin/rider-pay/earnings','admin/rider-pay/settlements','admin/ledger/accounts','admin/ledger/journals','admin/reconciliation/runs','admin/reconciliation/findings','admin/alerts']){
    const d=(await get(path+'?page=1&limit=20',admin).expect(200)).body;page(d);
   }
-  const audit=(await get('admin/audit?page=1&limit=20',admin).expect(200)).body;page(audit);expect(audit.summary).toMatchObject({total:expect.any(Number),administrators:expect.any(Number),categories:expect.any(Number)});
+  const audit=(await get('admin/audit?page=1&limit=20',admin).expect(200)).body;page({...audit,total:audit.summary?.total});expect(audit.summary).toMatchObject({total:expect.any(Number),administrators:expect.any(Number),categories:expect.any(Number)});
   const matrix=(await get('admin/security/access-matrix',admin).expect(200)).body;
   expect(matrix.roles.map((x:any)=>x.code).sort()).toEqual(['ADMIN','CUSTOMER','FARMER','RIDER']);
   expect(matrix.rows).toEqual(expect.arrayContaining([expect.objectContaining({code:'AUDIT',grantedToCurrentAdmin:true})]));

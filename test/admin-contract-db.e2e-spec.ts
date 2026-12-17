@@ -8,6 +8,10 @@ import { configureApp } from '../src/bootstrap';
 import { validateEnvironment } from '../src/config/environment';
 import { AuthGuard } from '../src/modules/auth/auth.guard';
 import { PermissionsGuard } from '../src/modules/roles/permissions.guard';
+import { AdminFleetController } from '../src/modules/orders/fleet-tracking.controller';
+import { FleetSummaryService } from '../src/modules/orders/fleet-summary.service';
+import { FleetTrackingService } from '../src/modules/orders/fleet-tracking.service';
+import { AuthRateLimit } from '../src/modules/auth/rate-limit.service';
 import { DashboardController } from '../src/modules/dashboard/dashboard.controller';
 import { DashboardService } from '../src/modules/dashboard/dashboard.service';
 import { AlertsController } from '../src/modules/alerts/alerts.controller';
@@ -42,8 +46,8 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   if(url.pathname!=='/kitunga_inventory_ci'||!['localhost','127.0.0.1'].includes(url.hostname))throw new Error('Disposable local CI database required');
   const module=await Test.createTestingModule({
    imports:[JwtModule.register({secret:'ci-only-contract-test-key-not-for-production',signOptions:{algorithm:'HS256',issuer:'kitunga-backend',audience:'kitunga-apps',expiresIn:900},verifyOptions:{algorithms:['HS256'],issuer:'kitunga-backend',audience:'kitunga-apps'}})],
-   controllers:[DashboardController,AlertsController,AuditController,LedgerController,AdminRiderPayController,AdminEscrowController,DisputesController,ReconciliationController,UsersController,OwnSessionsController,SecurityRegistryController],
-   providers:[PrismaService,AuthGuard,PermissionsGuard,DashboardService,AlertsService,AuditService,LedgerService,RiderPayService,EscrowService,DisputesService,ReconciliationService,UsersService]
+   controllers:[AdminFleetController,DashboardController,AlertsController,AuditController,LedgerController,AdminRiderPayController,AdminEscrowController,DisputesController,ReconciliationController,UsersController,OwnSessionsController,SecurityRegistryController],
+   providers:[{provide:AuthRateLimit,useValue:{check:async()=>undefined}},FleetSummaryService,FleetTrackingService,PrismaService,AuthGuard,PermissionsGuard,DashboardService,AlertsService,AuditService,LedgerService,RiderPayService,EscrowService,DisputesService,ReconciliationService,UsersService]
   }).compile();
   app=module.createNestApplication();
   configureApp(app,validateEnvironment({NODE_ENV:'test',DATABASE_URL:process.env.DATABASE_URL,REDIS_URL:'redis://localhost',SWAGGER_ENABLED:'false',PAYMENT_PROVIDER:'disabled'}));
@@ -66,6 +70,20 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await get('admin/alerts',limited).expect(403);
   await get('admin/audit',limited).expect(403);
   await get('admin/security/login-events',limited).expect(403);
+ });
+ it('returns global fleet aggregates through real SQL and guards',async()=>{
+  await get('admin/tracking/fleet/summary').expect(401);
+  await get('admin/tracking/fleet/summary',limited).expect(403);
+  await get('admin/tracking/fleet/summary',noMfa).expect(401);
+  const response=await get('admin/tracking/fleet/summary',admin).expect(200);
+  expect(response.headers['cache-control']).toContain('no-store');
+  const summary=response.body;
+  expect(summary).toMatchObject({asOf:expect.any(String),total:expect.any(Number),zones:expect.any(Array)});
+  expect(summary.total).toBe(await db.riderMission.count({where:{closedAt:null}}));
+  expect(summary.total).toBe(summary.live+summary.stale+summary.missing+summary.notExpected);
+  expect(summary.attention).toBe(summary.stale+summary.missing);
+  expect(summary.zones.reduce((sum:number,row:{total:number})=>sum+row.total,0)).toBe(summary.total);
+  expect(JSON.stringify(summary)).not.toContain('latitude');
  });
  it('matches paginated read contracts and exact string amounts',async()=>{
   for(const path of ['admin/users','admin/security/sessions','admin/security/login-events','auth/sessions','admin/escrow','disputes','admin/rider-pay/earnings','admin/rider-pay/settlements','admin/ledger/accounts','admin/ledger/journals','admin/reconciliation/runs','admin/reconciliation/findings','admin/alerts']){

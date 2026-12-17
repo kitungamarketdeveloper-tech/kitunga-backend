@@ -1,0 +1,5 @@
+# Agrégats de supervision
+GET /api/v1/admin/tracking/fleet/summary : ADMIN avec MFA, missions.read et riders.location.read, journalisation des lectures, 12 requêtes/minute/utilisateur, Cache-Control private no-store.
+Retour {asOf,total,live,stale,missing,notExpected,attention,zones:[{zone,total,live,stale,missing,notExpected,attention}]}. Les compteurs sont issus d'une requête agrégée PostgreSQL portant sur toutes les missions non clôturées, indépendamment de la limite REST ou WebSocket. Même éligibilité GPS que le service de flotte, aucune coordonnée exposée. Attention = stale + missing; une indisponibilité ne prouve pas une panne.
+Le résumé est ponctuel; les positions de la carte proviennent d'un autre instantané. La charge de la requête sur un volume réaliste doit être mesurée. Pas de calcul Google Routes. Le worker de rétention existant purge les GPS reçus depuis plus de 30 jours par lots de 5 000.
+Les alertes persistantes nécessiteront un cycle de vie indépendant des incidents métier, mais intégré au registre AdminAlert avec permissions GPS adaptées; ne pas convertir automatiquement ces compteurs en incidents Rider.

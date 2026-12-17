@@ -7,6 +7,8 @@ export type Environment = {
   swaggerEnabled: boolean;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   googleRoutesApiKey?: string;
+  pickupTargetMinutes?: number;
+  deliveryTargetMinutes?: number;
   paymentWebhookSecret?: string;
   paymentProvider: 'mock' | 'disabled' | 'cinetpay' | 'flexpaie';
 };
@@ -42,7 +44,15 @@ export function validateEnvironment(env: NodeJS.ProcessEnv): Environment {
   if (['cinetpay','flexpaie'].includes(paymentProvider)) throw new Error('Real payment adapters not implemented: provider validation and escrow activation required');
   const googleRoutesApiKey=env.GOOGLE_ROUTES_API_KEY?.trim()||undefined;
   if(googleRoutesApiKey&&!/^[A-Za-z0-9_-]{20,200}$/.test(googleRoutesApiKey))throw new Error('Invalid GOOGLE_ROUTES_API_KEY');
+  function optionalMinutes(key: string): number | undefined {
+    const raw = env[key]?.trim();
+    if (!raw) return undefined;
+    if (!/^[1-9][0-9]{0,3}$/.test(raw) || Number(raw) > 1440) throw new Error('Invalid '+key);
+    return Number(raw);
+  }
+  const pickupTargetMinutes=optionalMinutes('MISSION_PICKUP_TARGET_MINUTES');
+  const deliveryTargetMinutes=optionalMinutes('MISSION_DELIVERY_TARGET_MINUTES');
   const paymentWebhookSecret=env.PAYMENT_WEBHOOK_SECRET?.trim()||undefined;
   if(paymentWebhookSecret&&paymentWebhookSecret.length<32)throw new Error('PAYMENT_WEBHOOK_SECRET too short');
-  return { paymentWebhookSecret,googleRoutesApiKey,nodeEnv: nodeEnv as Environment['nodeEnv'], port, databaseUrl, redisUrl, corsOrigins, swaggerEnabled: swagger === 'true', logLevel: logLevel as Environment['logLevel'], paymentProvider: paymentProvider as Environment['paymentProvider'] };
+  return { paymentWebhookSecret,googleRoutesApiKey,pickupTargetMinutes,deliveryTargetMinutes,nodeEnv: nodeEnv as Environment['nodeEnv'], port, databaseUrl, redisUrl, corsOrigins, swaggerEnabled: swagger === 'true', logLevel: logLevel as Environment['logLevel'], paymentProvider: paymentProvider as Environment['paymentProvider'] };
 }

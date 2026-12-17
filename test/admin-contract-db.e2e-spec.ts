@@ -79,6 +79,8 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await get('admin/alerts?source=GPS_SIGNAL',gpsReader).expect(200);
   await get('admin/alerts?source=GPS_STATIONARY',missionOnly).expect(403);
   await get('admin/alerts?source=GPS_STATIONARY',gpsReader).expect(200);
+  await get('admin/alerts?source=PICKUP_DELAY',missionOnly).expect(200);
+  await get('admin/alerts?source=DELIVERY_DELAY',missionOnly).expect(200);
   await get('admin/alerts?source=GPS_SIGNAL',noMfa).expect(401);
   const result=await new GpsSignalSweep(db).sweep();
   expect(result).toMatchObject({opened:expect.any(Number),closed:expect.any(Number)});

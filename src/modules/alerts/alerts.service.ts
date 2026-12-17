@@ -10,6 +10,8 @@ const permissions = {
   RECONCILIATION: 'reconciliation.read',
   GPS_SIGNAL: 'missions.read',
   GPS_STATIONARY: 'missions.read',
+  PICKUP_DELAY: 'missions.read',
+  DELIVERY_DELAY: 'missions.read',
 } as const;
 export const sources = Object.keys(permissions) as Array<keyof typeof permissions>;
 type Identity = AuthRequest['identity'];

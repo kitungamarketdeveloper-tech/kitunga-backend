@@ -1,3 +1,4 @@
+import { MissionDelaySweep } from '../src/modules/alerts/mission-delay-sweep';
 import { GpsStationarySweep } from '../src/modules/alerts/gps-stationary-sweep';
 import { GpsSignalSweep } from '../src/modules/alerts/gps-signal-sweep';
 import { AuditService } from '../src/modules/audit/audit.service';
@@ -635,6 +636,20 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   await riderPay.save(ai, 'USD', '125');
   const missionId=await journey(orderId,async mid=>{
    const leg=await db.missionEvent.findUniqueOrThrow({where:{missionId_revision:{missionId:mid,revision:7}}});
+   const departure=leg.createdAt.getTime();
+   let delayClock=new Date(departure+59_999);
+   const delayRows=()=>db.adminAlert.findMany({where:{source:'DELIVERY_DELAY',missionId:mid}});
+   const delaySweep=new MissionDelaySweep(db,{delivery:1},()=>delayClock);
+   await delaySweep.sweep();expect(await delayRows()).toHaveLength(0);
+   delayClock=new Date(departure+60_000);
+   await new MissionDelaySweep(db,{},()=>delayClock).sweep();expect(await delayRows()).toHaveLength(0);
+   await Promise.all([delaySweep.sweep(),delaySweep.sweep()]);
+   const [delay]=await delayRows();
+   expect(delay).toMatchObject({status:'OPEN',sourceId:leg.id,deadlineAt:delayClock});
+   await new AlertsService(db).acknowledge(ai,delay.id);
+   await new MissionDelaySweep(db,{delivery:60},()=>delayClock).sweep();
+   expect(await delayRows()).toHaveLength(1);
+   expect((await delayRows())[0]).toMatchObject({status:'ACKNOWLEDGED',deadlineAt:delayClock});
    const start=leg.createdAt.getTime()+1000;
    let clock=new Date(start+301_000);
    const stationary=new GpsStationarySweep(db,()=>clock);
@@ -674,6 +689,8 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
    // Simulated future samples exist only in this disposable test database.
    await db.missionTrackingPoint.deleteMany({where:{missionId:mid}});
   });
+  await new MissionDelaySweep(db,{}).sweep();
+  expect(await db.adminAlert.findFirst({where:{missionId,source:'DELIVERY_DELAY'}})).toMatchObject({status:'CLOSED'});
   // Close the synthetic episode after its synthetic creation timestamp, now outside a moving leg.
   const lastStationary=await db.adminAlert.findFirstOrThrow({where:{source:'GPS_STATIONARY',missionId,status:'OPEN'}});
   await new GpsStationarySweep(db,()=>new Date(lastStationary.createdAt.getTime()+1000)).sweep();

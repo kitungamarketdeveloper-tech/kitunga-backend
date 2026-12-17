@@ -1446,6 +1446,7 @@ model AdminAlert {
   sourceId String
   missionId String?
   mission RiderMission? @relation(fields:[missionId],references:[id],onDelete:Restrict)
+  deadlineAt DateTime?
   priority Int
   status String @default("OPEN")
   createdAt DateTime

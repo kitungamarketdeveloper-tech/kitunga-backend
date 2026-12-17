@@ -42,4 +42,44 @@ jobs:
           pnpm test:e2e --runTestsByPath test/inventory-db.e2e-spec.ts
           pnpm test:e2e --runTestsByPath test/admin-contract-db.e2e-spec.ts
       - run: pnpm build
-      - run: docker build -t kitunga-backend:ci .
+      - name: Build release runtime image
+        run: docker build -t kitunga-backend:local --build-arg REQUIRE_LOCKFILE=0 .
+      - name: Verify deployment stack (isolated Compose)
+        env:
+          COMPOSE_PROJECT_NAME: kitunga_ci_deploy
+          POSTGRES_DB: kitunga_deploy_ci
+          POSTGRES_USER: kitunga
+          POSTGRES_PASSWORD: ci_disposable_password
+          REDIS_PASSWORD: ci_disposable_redis_password
+          DATABASE_URL: postgresql://kitunga:ci_disposable_password@postgres:5432/kitunga_deploy_ci?schema=public
+          REDIS_URL: redis://:ci_disposable_redis_password@redis:6379
+          AUTH_JWT_SECRET: ci_only_jwt_secret_not_for_production_0123456789
+          AUTH_PEPPER: ci_only_pepper_not_for_production_0123456789
+          REQUIRE_LOCKFILE: "0"
+          PAYMENT_PROVIDER: disabled
+          EMAIL_PROVIDER: disabled
+          SMS_PROVIDER: disabled
+          STORAGE_PROVIDER: disabled
+        run: |
+          trap 'docker compose down -v --remove-orphans' EXIT
+          docker compose config --quiet
+          docker compose up -d --no-build --wait --wait-timeout 180
+          docker compose exec -T api node -e "fetch('http://127.0.0.1:3000/api/v1/health/ready').then(async r=>{if(!r.ok||(await r.json()).status!=='ready')process.exit(1)}).catch(()=>process.exit(1))"
+          migration_id="$(docker compose ps -a -q migrate)"
+          test -n "$migration_id"
+          test "$(docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' "$migration_id")" = "exited:0"
+          test "$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q worker)")" = "healthy"
+          docker compose ps -a
+      - name: Export generated dependency lockfile
+        if: always() && hashFiles('pnpm-lock.yaml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-pnpm-lock
+          path: pnpm-lock.yaml
+          retention-days: 3
+      - name: Retrieve lockfile for initial repository bootstrap
+        if: always() && hashFiles('pnpm-lock.yaml') != ''
+        run: |
+          if ! git ls-files --error-unmatch pnpm-lock.yaml >/dev/null 2>&1; then
+            sed 's/^/LOCKFILE|/' pnpm-lock.yaml
+          fi

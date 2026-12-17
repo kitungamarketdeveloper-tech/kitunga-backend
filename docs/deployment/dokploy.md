@@ -26,3 +26,29 @@ La configuration est un socle à valider sur un serveur réel. Sauvegardes chiff
 Pour l'authentification Admin, définir EMAIL_PROVIDER=resend, RESEND_API_KEY et EMAIL_FROM (expéditeur sur domaine vérifié). Laisser disabled si non configuré. Voir [Admin Auth](../security/admin-auth.md) pour le bootstrap et TOTP. Ne jamais publier les clés.
 
 SMS : SMS_PROVIDER=twilio, TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID et TWILIO_API_KEY_SECRET (recommandé) ou TWILIO_AUTH_TOKEN ; TWILIO_MESSAGING_SERVICE_SID ou TWILIO_FROM_NUMBER, pas les deux. Voir [configuration](../security/financial-pin.md). Vérifier permissions géographiques RDC, expéditeur et réception réelle avant production.
+
+## Configuration complète
+Utiliser `.env.production.example` comme liste de variables, sans déposer le fichier rempli dans Git. `REQUIRE_LOCKFILE=1` est la valeur de déploiement : une image sans lockfile n'est pas une version reproductible. L'exception 0 est réservée au bootstrap CI.
+
+| Service | Port interne | Exposition |
+|---|---:|---|
+| api | 3000 | HTTPS via proxy Dokploy |
+| postgres (PostGIS) | 5432 | Réseau Compose uniquement |
+| redis | 6379 | Réseau Compose uniquement |
+| worker | Aucun | Interne |
+| migrate | Aucun | Exécution unique |
+
+### Contrôles et bootstrap
+Après les migrations : vérifier `GET /api/v1/health/live`, `GET /api/v1/health/ready`, puis l'état healthy du worker. Le heartbeat vérifie l'accès à Redis/BullMQ et PostgreSQL ; il ne garantit pas chaque traitement métier. Le backend n'est pas prêt à recevoir des paiements commerciaux : conserver PAYMENT_PROVIDER=disabled.
+
+Exécuter une seule fois dans le conteneur API (variables ponctuelles, pas dans Git) :
+```sh
+docker compose exec -e BOOTSTRAP_ADMIN_PHONE -e BOOTSTRAP_ADMIN_EMAIL -e BOOTSTRAP_ADMIN_FIRST_NAME -e BOOTSTRAP_ADMIN_LAST_NAME api node dist/scripts/bootstrap-admin.js
+```
+Les variables doivent être préalablement définies dans le terminal autorisé. Activer le compte via l'e-mail de sécurité et le TOTP ; ne pas réexécuter pour modifier un administrateur existant.
+
+### Stockage et prestataires
+Contabo S3 : STORAGE_PROVIDER=s3, S3_ENDPOINT=https://<endpoint régional>, S3_REGION, S3_TENANT_ID, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_MEDIA_BUCKET et S3_KYC_BUCKET distincts, privés et préexistants. Le tenant ID est exigé pour la configuration ; vérifier les politiques Contabo côté fournisseur. Les URL signées doivent être accessibles en HTTPS aux clients. Vérifier import, WebP et accès KYC privé. Les modes disabled permettent une recette d'infrastructure sans envoyer de SMS, e-mails ou paiements. Ils ne permettent pas la recette des fonctionnalités correspondantes.
+
+### Sauvegardes et restauration
+Sauvegarder PostgreSQL avec pg_dump avant chaque migration en production, chiffrer et transférer vers un espace de sauvegarde distinct. Vérifier la restauration sur une base isolée, inclure les objets S3 et les politiques de rétention. Conserver les secrets séparément, ne pas supprimer les volumes lors d'un rollback. Une migration n'est pas automatiquement réversible ; tester la compatibilité avant de revenir à une image ancienne. Ne jamais exécuter docker compose down -v sur la production (réservé à la CI jetable).

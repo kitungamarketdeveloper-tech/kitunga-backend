@@ -1,6 +1,13 @@
 x-backend: &backend
   image: kitunga-backend:local
-  build: .
+  build:
+    context: .
+    args:
+      REQUIRE_LOCKFILE: ${REQUIRE_LOCKFILE:-1}
+  init: true
+  security_opt:
+    - no-new-privileges:true
+  stop_grace_period: 60s
   environment:
     NODE_ENV: production
     PORT: 3000
@@ -86,6 +93,12 @@ services:
     <<: *backend
     command: [node, dist/worker.js]
     restart: unless-stopped
+    healthcheck:
+      test: [CMD, node, -e, "try{const t=Number(require('node:fs').readFileSync('/tmp/kitunga-worker-heartbeat','utf8'));process.exit(Number.isFinite(t)&&Date.now()-t<90000?0:1)}catch{process.exit(1)}"]
+      interval: 20s
+      timeout: 5s
+      retries: 4
+      start_period: 45s
     depends_on:
       migrate:
         condition: service_completed_successfully

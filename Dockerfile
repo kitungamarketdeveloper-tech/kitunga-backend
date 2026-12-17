@@ -4,8 +4,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-cert
 FROM base AS build
 COPY package.json pnpm-lock.yaml* ./
 COPY prisma ./prisma
-# Bootstrap only: generate and commit pnpm-lock.yaml before production release.
-RUN if test -f pnpm-lock.yaml; then pnpm install --frozen-lockfile; else pnpm install --no-frozen-lockfile; fi
+ARG REQUIRE_LOCKFILE=1
+RUN if test -f pnpm-lock.yaml; then pnpm install --frozen-lockfile; elif test "$REQUIRE_LOCKFILE" = 0; then pnpm install --no-frozen-lockfile; else echo "pnpm-lock.yaml is required for release builds" >&2; exit 1; fi
 COPY nest-cli.json tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN pnpm build && pnpm prune --prod

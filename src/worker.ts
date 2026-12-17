@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { writeFile, unlink } from 'node:fs/promises';
 import { Worker } from 'bullmq';
 import { PrismaService } from './database/prisma.service';
 import { StorageService } from './modules/media/storage.service';
@@ -65,11 +66,16 @@ async function main() {
    const poll=()=>{if(pollRunning)return;pollRunning=poller.sweep().then(r=>{if(r.errors)console.error('Reconciliation status checks failed:',r.errors);}).catch(()=>console.error('Reconciliation sweep failed')).finally(()=>{pollRunning=undefined;});};
    pollTimer=setInterval(poll,60000);poll();
   }
+  const heartbeatPath='/tmp/kitunga-worker-heartbeat';
+  let heartRunning:Promise<void>|undefined;
   let closing = false;
-  const close = async () => { if (closing) return; closing = true; try { clearInterval(timer);clearInterval(mediaTimer);clearInterval(trackingTimer);if(pollTimer)clearInterval(pollTimer);await pollRunning;pollRedis?.onModuleDestroy();await trackingRunning; await running;await mediaRunning;storage.onModuleDestroy(); await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
+  const beat=()=>{if(closing||heartRunning)return;heartRunning=Promise.all([worker.waitUntilReady(),db.$queryRaw`SELECT 1`]).then(async()=>{if(!closing)await writeFile(heartbeatPath,String(Date.now()),{mode:0o600});}).catch(()=>console.error('Worker heartbeat failed')).finally(()=>{heartRunning=undefined;});};
+  const heartbeatTimer=setInterval(beat,20000);
+  const close = async () => { if (closing) return; closing = true; try { clearInterval(heartbeatTimer);await unlink(heartbeatPath).catch(()=>undefined);clearInterval(timer);clearInterval(mediaTimer);clearInterval(trackingTimer);if(pollTimer)clearInterval(pollTimer);await pollRunning;pollRedis?.onModuleDestroy();await trackingRunning; await running;await mediaRunning;storage.onModuleDestroy(); await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
   process.once('SIGTERM', () => void close());
   process.once('SIGINT', () => void close());
   await worker.waitUntilReady();
+  beat();
   console.log('Kitunga infrastructure worker ready');
 }
 void main().catch(() => { console.error('Worker startup failed'); process.exit(1); });

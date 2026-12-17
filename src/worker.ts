@@ -18,6 +18,7 @@ import { AuthRateLimit } from './modules/auth/rate-limit.service';
 import { authConfig } from './modules/auth/auth.config';
 import { RedisService } from './database/redis.service';
 import { ReconciliationPoller } from './modules/reconciliation/reconciliation-poller';
+import { GpsSignalSweep, GPS_SWEEP_INTERVAL_MS } from './modules/alerts/gps-signal-sweep';
 import { validateEnvironment } from './config/environment';
 // Infrastructure probe only. Business queues will be introduced with their modules.
 async function main() {
@@ -54,6 +55,11 @@ async function main() {
   const pruneTracking=()=>{if(trackingRunning)return;trackingRunning=db.$executeRaw`DELETE FROM mission_tracking_points WHERE id IN (SELECT id FROM mission_tracking_points WHERE "receivedAt" < CURRENT_TIMESTAMP-INTERVAL '30 days' ORDER BY "receivedAt" LIMIT 5000)`.catch(()=>console.error('Tracking retention sweep failed')).finally(()=>{trackingRunning=undefined;});};
   const trackingTimer=setInterval(pruneTracking,60000);pruneTracking();
   sweep();
+  const gpsAlerts=new GpsSignalSweep(db);
+  let gpsAlertsRunning:Promise<unknown>|undefined;
+  const sweepGpsAlerts=()=>{if(gpsAlertsRunning)return;gpsAlertsRunning=gpsAlerts.sweep()
+    .catch(()=>console.error('GPS signal alert sweep failed')).finally(()=>{gpsAlertsRunning=undefined;});};
+  const gpsAlertsTimer=setInterval(sweepGpsAlerts,GPS_SWEEP_INTERVAL_MS);sweepGpsAlerts();
   const provider=new ConfiguredPaymentProvider(env),outProvider=new ConfiguredDisbursementProvider(env);
   let pollRedis:RedisService|undefined,pollTimer:ReturnType<typeof setInterval>|undefined,pollRunning:Promise<void>|undefined;
   if(provider.enabled&&outProvider.enabled){
@@ -71,7 +77,7 @@ async function main() {
   let closing = false;
   const beat=()=>{if(closing||heartRunning)return;heartRunning=Promise.all([worker.waitUntilReady(),db.$queryRaw`SELECT 1`]).then(async()=>{if(!closing)await writeFile(heartbeatPath,String(Date.now()),{mode:0o600});}).catch(()=>console.error('Worker heartbeat failed')).finally(()=>{heartRunning=undefined;});};
   const heartbeatTimer=setInterval(beat,20000);
-  const close = async () => { if (closing) return; closing = true; try { clearInterval(heartbeatTimer);await unlink(heartbeatPath).catch(()=>undefined);clearInterval(timer);clearInterval(mediaTimer);clearInterval(trackingTimer);if(pollTimer)clearInterval(pollTimer);await pollRunning;pollRedis?.onModuleDestroy();await trackingRunning; await running;await mediaRunning;storage.onModuleDestroy(); await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
+  const close = async () => { if (closing) return; closing = true; try { clearInterval(heartbeatTimer);await unlink(heartbeatPath).catch(()=>undefined);clearInterval(timer);clearInterval(mediaTimer);clearInterval(trackingTimer);clearInterval(gpsAlertsTimer);if(pollTimer)clearInterval(pollTimer);await pollRunning;pollRedis?.onModuleDestroy();await trackingRunning;await gpsAlertsRunning; await running;await mediaRunning;storage.onModuleDestroy(); await worker.close(); await db.$disconnect(); } catch { process.exitCode = 1; } };
   process.once('SIGTERM', () => void close());
   process.once('SIGINT', () => void close());
   await worker.waitUntilReady();

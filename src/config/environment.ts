@@ -7,6 +7,7 @@ export type Environment = {
   swaggerEnabled: boolean;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
   routingOsrmUrl?: string;
+  googleRoutesApiKey?: string;
   paymentWebhookSecret?: string;
   paymentProvider: 'mock' | 'disabled' | 'cinetpay' | 'flexpaie';
 };
@@ -42,7 +43,9 @@ export function validateEnvironment(env: NodeJS.ProcessEnv): Environment {
   if (['cinetpay','flexpaie'].includes(paymentProvider)) throw new Error('Real payment adapters not implemented: provider validation and escrow activation required');
   const routingOsrmUrl=env.ROUTING_OSRM_URL?.trim()||undefined;
   if(routingOsrmUrl){try{const u=new URL(routingOsrmUrl);if(!['http:','https:'].includes(u.protocol)||!u.hostname||u.username||u.password||u.search||u.hash)throw new Error();}catch{throw new Error('Invalid ROUTING_OSRM_URL');}}
+  const googleRoutesApiKey=env.GOOGLE_ROUTES_API_KEY?.trim()||undefined;
+  if(googleRoutesApiKey&&!/^[A-Za-z0-9_-]{20,200}$/.test(googleRoutesApiKey))throw new Error('Invalid GOOGLE_ROUTES_API_KEY');
   const paymentWebhookSecret=env.PAYMENT_WEBHOOK_SECRET?.trim()||undefined;
   if(paymentWebhookSecret&&paymentWebhookSecret.length<32)throw new Error('PAYMENT_WEBHOOK_SECRET too short');
-  return { paymentWebhookSecret,routingOsrmUrl,nodeEnv: nodeEnv as Environment['nodeEnv'], port, databaseUrl, redisUrl, corsOrigins, swaggerEnabled: swagger === 'true', logLevel: logLevel as Environment['logLevel'], paymentProvider: paymentProvider as Environment['paymentProvider'] };
+  return { paymentWebhookSecret,routingOsrmUrl,googleRoutesApiKey,nodeEnv: nodeEnv as Environment['nodeEnv'], port, databaseUrl, redisUrl, corsOrigins, swaggerEnabled: swagger === 'true', logLevel: logLevel as Environment['logLevel'], paymentProvider: paymentProvider as Environment['paymentProvider'] };
 }

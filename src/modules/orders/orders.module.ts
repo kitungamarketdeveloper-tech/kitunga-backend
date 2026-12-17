@@ -13,6 +13,9 @@ import { PreparationService } from './preparation.service';
 import { FarmerPreparationController,AdminPreparationController } from './preparation.controller';
 import { MissionsService } from './missions.service';
 import { AdminMissionsController,RiderMissionsController,FarmerHandoverController } from './missions.controller';
+import { GoogleRoutesService } from './google-routes.service';
+import { MissionRouteService } from './mission-route.service';
+import { AdminMissionRouteController } from './mission-route.controller';
 import { TrackingService } from './tracking.service';
 import { RoutingService } from './routing.service';
 import { TrackingGateway } from './tracking.gateway';
@@ -24,5 +27,5 @@ import { CustomerConfirmationController,RiderConfirmationController,AdminInciden
 import { OrdersService } from './orders.service';
 import { CheckoutExpiryService } from './checkout-expiry.service';
 import { CustomerOrdersController,FarmerOrdersController,AdminOrdersController } from './orders.controller';
-@Module({imports:[DatabaseModule,AuthModule,CustomersModule,PartnersModule,InventoryModule,EscrowModule],controllers:[CustomerOrdersController,FarmerOrdersController,AdminOrdersController,AdminDeliveryController,CustomerDeliveryController,FarmerPreparationController,AdminPreparationController,AdminMissionsController,RiderMissionsController,FarmerHandoverController,CustomerTrackingController,AdminTrackingController,RiderTrackingController,AdminFleetController,CustomerConfirmationController,RiderConfirmationController,AdminIncidentController,FarmerIncidentController],providers:[FleetTrackingService,OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService,TrackingService,RoutingService,TrackingGateway,DeliveryConfirmationService,PermissionsGuard],exports:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService]})
+@Module({imports:[DatabaseModule,AuthModule,CustomersModule,PartnersModule,InventoryModule,EscrowModule],controllers:[AdminMissionRouteController,CustomerOrdersController,FarmerOrdersController,AdminOrdersController,AdminDeliveryController,CustomerDeliveryController,FarmerPreparationController,AdminPreparationController,AdminMissionsController,RiderMissionsController,FarmerHandoverController,CustomerTrackingController,AdminTrackingController,RiderTrackingController,AdminFleetController,CustomerConfirmationController,RiderConfirmationController,AdminIncidentController,FarmerIncidentController],providers:[GoogleRoutesService,MissionRouteService,FleetTrackingService,OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService,TrackingService,RoutingService,TrackingGateway,DeliveryConfirmationService,PermissionsGuard],exports:[OrdersService,CheckoutExpiryService,OrderGeographyService,DeliveryService,PreparationService,MissionsService]})
 export class OrdersModule{}

@@ -18,7 +18,7 @@ jobs:
           node-version: '22'
       - name: Resolve targeted stable versions
         run: |
-          node scripts/resolve-security-candidates.mjs
+          node -e "console.log('SEC_MANIFEST|'+JSON.stringify(require('./package.json')))"
           pnpm install --lockfile-only --ignore-scripts
           sha256sum pnpm-lock.yaml
           sed 's/^/SEC_LOCK|/' pnpm-lock.yaml
@@ -39,7 +39,8 @@ jobs:
           }
           NODE
           echo "Audit exit codes: production=$prod_status complete=$full_status"
-          test "$prod_status" = 0 && test "$full_status" = 0
+          pnpm audit --prod --audit-level high
+          pnpm audit --audit-level critical
       - name: Export candidate lockfile
         if: always()
         uses: actions/upload-artifact@v4

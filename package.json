@@ -21,12 +21,12 @@
     "admin:bootstrap": "node dist/scripts/bootstrap-admin.js"
   },
   "dependencies": {
-    "@nestjs/common": "11.1.6",
-    "@nestjs/core": "11.1.6",
-    "@nestjs/platform-express": "11.1.6",
-    "@nestjs/swagger": "11.2.0",
-    "@prisma/client": "6.15.0",
-    "prisma": "6.15.0",
+    "@nestjs/common": "11.2.14",
+    "@nestjs/core": "11.2.14",
+    "@nestjs/platform-express": "11.2.14",
+    "@nestjs/swagger": "11.4.8",
+    "@prisma/client": "6.19.3",
+    "prisma": "6.19.3",
     "bullmq": "5.58.5",
     "ioredis": "5.7.0",
     "class-transformer": "0.5.1",
@@ -38,16 +38,16 @@
     "pino": "9.9.0",
     "@nestjs/jwt": "11.0.0",
     "argon2": "0.44.0",
-    "@aws-sdk/client-s3": "3.887.0",
-    "@aws-sdk/s3-request-presigner": "3.887.0",
-    "sharp": "0.34.5",
-    "@nestjs/websockets": "11.1.6",
-    "@nestjs/platform-socket.io": "11.1.6",
+    "@aws-sdk/client-s3": "3.1193.0",
+    "@aws-sdk/s3-request-presigner": "3.1193.0",
+    "sharp": "0.35.6",
+    "@nestjs/websockets": "11.2.14",
+    "@nestjs/platform-socket.io": "11.2.14",
     "socket.io": "4.8.1"
   },
   "devDependencies": {
-    "@nestjs/cli": "11.0.10",
-    "@nestjs/testing": "11.1.6",
+    "@nestjs/cli": "11.0.24",
+    "@nestjs/testing": "11.2.14",
     "@types/node": "22.15.30",
     "@types/jest": "29.5.14",
     "@types/supertest": "6.0.3",
@@ -77,6 +77,10 @@
       "prisma",
       "argon2",
       "sharp"
-    ]
+    ],
+    "overrides": {
+      "@prisma/config>deepmerge-ts": "8.0.0",
+      "@prisma/config>effect": "3.22.1"
+    }
   }
 }

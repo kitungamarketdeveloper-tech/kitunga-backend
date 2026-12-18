@@ -24,6 +24,9 @@ export class AdminActivationDto extends AdminResetDto {
 export class AdminMfaDto extends AdminTicketDto {
  @ApiProperty({writeOnly:true}) @IsString() @Matches(/^\d{6}$/) code!:string;
 }
+export class AdminMfaRecoveryDto extends AdminPasswordDto {
+ @ApiProperty({writeOnly:true,example:'A1B2-C3D4'}) @Transform(({value})=>typeof value==='string'?value.trim().toUpperCase():value) @IsString() @Matches(/^[A-F0-9]{4}-[A-F0-9]{4}$/) code!:string;
+}
 export class ProvisionAdminDto extends AdminEmailDto {
  @ApiProperty() @Matches(/^\+243[1-9]\d{8}$/) phone!:string;
  @ApiProperty() @Transform(trim) @IsString() @MinLength(1) @MaxLength(100) firstName!:string;

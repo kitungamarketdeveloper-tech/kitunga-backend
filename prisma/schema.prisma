@@ -24,6 +24,7 @@ model User {
   riderChallenges RiderChallenge[]
   adminIdentity AdminIdentity?
   adminChallenges AdminChallenge[]
+  adminRecoveryCodes AdminRecoveryCode[]
   phoneChange PhoneChange?
   financialPin FinancialPin?
   payoutDestinations PayoutDestination[]
@@ -456,7 +457,19 @@ model AdminIdentity {
  activatedAt DateTime?
  totpEncrypted String?
  lastTotpStep BigInt?
+ recoveryCodes AdminRecoveryCode[]
  @@map("admin_identities")
+}
+model AdminRecoveryCode {
+ id String @id @default(uuid())
+ userId String
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade,map:"admin_recovery_codes_userId_fkey")
+ identity AdminIdentity @relation(fields:[userId],references:[userId],onDelete:Cascade,map:"admin_recovery_codes_identity_fkey")
+ codeHash String
+ usedAt DateTime?
+ createdAt DateTime @default(now())
+ @@index([userId])
+ @@map("admin_recovery_codes")
 }
 model AdminChallenge {
  userId String

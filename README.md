@@ -143,7 +143,7 @@ Voir [ledger à double entrée](docs/ledger.md). Écritures internes uniquement,
 Voir [wallets et commissions](docs/wallet-commissions.md). Soldes issus du ledger, règles versionnées, snapshots de commission avant paiement. Aucun taux commercial préchargé, aucun retrait ou paiement actif.
 
 ### Paiements électroniques
-Voir [paiements et webhooks](docs/payments.md). Interface PSP, initiation unique, vérification indépendante, capture ledger et traitement des confirmations tardives. Aucun adaptateur commercial activé ; mock local reste en attente, tests synthétiques uniquement.
+Voir [paiements et webhooks](docs/payments.md) et [homologation sandbox](docs/payments-homologation.md). Interface PSP, initiation unique, vérification indépendante, capture ledger et traitement des confirmations tardives. Aucun adaptateur commercial activé ; mock local reste en attente, tests synthétiques uniquement. CinetPay/FlexPaie restent refusés au démarrage.
 
 ### Séquestre par commande
 Voir [gestion du séquestre](docs/escrow.md). Allocation après capture vérifiée, libération après preuve OTP, blocage après cinq échecs. PSP commercial non activé.

@@ -15,11 +15,14 @@ CORS_ORIGINS=https://admin.example.com
 SWAGGER_ENABLED=false
 LOG_LEVEL=info
 PAYMENT_PROVIDER=disabled
+TRUST_PROXY_HOPS=1
 ```
 
 Encoder les caractères réservés dans les URL de connexion ; conserver les mots de passe bruts dans leurs variables respectives. Les valeurs ne doivent pas être commitées.
 
 Le service migrate exécute les migrations avant le démarrage de l'API et du worker. Vérifier que ce service termine avec le code 0 après chaque déploiement, puis vérifier `/api/v1/health/ready`. Les volumes `postgres_data` et `redis_data` sont persistants ; ne pas les supprimer lors d'un redéploiement. Ne pas activer Swagger sur une instance publique de production sans contrôle d'accès.
+
+Derrière le reverse proxy Dokploy, définir `TRUST_PROXY_HOPS=1` (une seule hop contrôlée) pour que `req.ip` et les limites de débit voient l'adresse client. Laisser `0` si l'API n'est pas derrière un proxy. Voir [auth.md](../security/auth.md).
 
 La configuration est un socle à valider sur un serveur réel. Sauvegardes chiffrées, restauration, tests de charge, politiques réseau et publication automatique restent à implémenter avant recette.
 
@@ -28,7 +31,14 @@ Pour l'authentification Admin, définir EMAIL_PROVIDER=resend, RESEND_API_KEY et
 SMS : SMS_PROVIDER=twilio, TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID et TWILIO_API_KEY_SECRET (recommandé) ou TWILIO_AUTH_TOKEN ; TWILIO_MESSAGING_SERVICE_SID ou TWILIO_FROM_NUMBER, pas les deux. Voir [configuration](../security/financial-pin.md). Vérifier permissions géographiques RDC, expéditeur et réception réelle avant production.
 
 ## Configuration complète
-Utiliser `.env.production.example` comme liste de variables, sans déposer le fichier rempli dans Git. Le fichier `pnpm-lock.yaml` est versionné. La CI et Docker exigent `pnpm install --frozen-lockfile` ; il n'existe plus d'exception de bootstrap. Toute modification des dépendances doit inclure le lockfile généré avec la version pnpm du package.json. Les images de base restent identifiées par tags, et devront être verrouillées par digest si une reproductibilité binaire stricte est exigée.
+Utiliser `.env.production.example` comme liste de variables, sans déposer le fichier rempli dans Git. Le fichier `pnpm-lock.yaml` est versionné. La CI et Docker exigent `pnpm install --frozen-lockfile` ; il n'existe plus d'exception de bootstrap. Toute modification des dépendances doit inclure le lockfile généré avec la version pnpm du package.json. Les images de base restent identifiées par **tags stables** dans `docker-compose.yml` et `Dockerfile` (`postgis/postgis:16-3.4`, `redis:7.4-alpine`, `node:22-bookworm-slim`). Pour une reproductibilité binaire et pour éviter un retag silencieux du registre, **épingler le digest** après une pull vérifiée, sans changer le tag fonctionnel :
+
+```sh
+docker pull redis:7.4-alpine
+docker image inspect --format '{{index .RepoDigests 0}}' redis:7.4-alpine
+```
+
+Reporter le digest obtenu (`image: redis:7.4-alpine@sha256:…`, idem PostGIS et l'image `node` du Dockerfile) dans l'environnement Dokploy une fois le hash enregistré. Ne pas inventer de digest dans Git. Les tags actuels restent la référence tant que ces digests n'ont pas été relevés sur un hôte de confiance.
 
 | Service | Port interne | Exposition |
 |---|---:|---|

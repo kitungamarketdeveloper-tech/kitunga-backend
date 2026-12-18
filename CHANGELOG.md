@@ -1,3 +1,10 @@
+# Sécurité — proxy, récupération MFA Admin, contrat PSP
+
+- `TRUST_PROXY_HOPS` (0–5, défaut 0) active Express `trust proxy` pour `req.ip` derrière Dokploy (1 hop typique).
+- Codes de récupération MFA Admin (`XXXX-XXXX`) à l'activation, endpoint `/auth/admin/mfa/recovery`, re-setup TOTP (`MFA_RESET`).
+- Contrat TypeScript CinetPay/FlexPaie sans implémentation ; checklist d'homologation sandbox. Refus de boot inchangé.
+- Avis uuid/BullMQ (GHSA-w5hq-g745-h8pq) documenté sans force-fix ; recommandation d'épinglage des images par digest.
+
 # 0.3.0-alpha.49 — Audit et traçabilité
 
 - Journal en lecture seule, filtres, compteurs, détail et rôle enregistré à l’insertion.

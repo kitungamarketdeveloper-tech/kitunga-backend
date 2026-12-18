@@ -13,3 +13,13 @@ Résolution ciblée sur une branche de travail isolée, à partir du registre np
 - Surcharges limitées à @prisma/config : deepmerge-ts 8.0.0 et effect 3.22.1. La première traverse une version majeure transitive : les migrations et la génération du client Prisma doivent être validées en CI avant fusion. Réexaminer les surcharges lors d'une future mise à jour de Prisma.
 
 L'audit du candidat verrouillé rapporte 0 critique, 0 élevée, 1 modérée en production (uuid via BullMQ) et 7 modérées dans l'arbre complet (dont glob/minimatch via l'outillage). Les avis modérés restent à analyser. Ce résultat ne garantit pas l'absence de vulnérabilité dans l'application, le système ou les images de base. Aucune exclusion d'avis ni désactivation de l'audit n'est utilisée. La CI complète reste nécessaire avant fusion.
+
+## Avis modéré — uuid via BullMQ (GHSA-w5hq-g745-h8pq)
+
+- **Avis** : [GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq) / CVE-2026-41907, sévérité **moderate** (CVSS 6.3).
+- **Défaut** : les API `uuid` `v3()`, `v5()` et `v6()` n'appliquent pas de contrôle de bornes sur un tampon de sortie fourni par l'appelant (`buf` / `offset`). Écriture hors bornes silencieuse (CWE-787). `v4()` / `v1()` / `v7()` rejettent déjà un `RangeError`.
+- **Portée dans cet arbre** : dépendance **transitive** de `bullmq@5.58.5` (`uuid@11.1.0`, affecté : `<11.1.1`). Kitunga n'appelle pas `uuid` directement ; BullMQ s'en sert surtout pour des identifiants de jobs (chemin `v4` / aléatoire, hors du défaut `v3`/`v5`/`v6` si aucun tampon externe n'est passé).
+- **Correctifs amont** : `uuid@11.1.1` (même ligne 11), `12.0.1`, `13.0.1`, `14.0.0`. BullMQ a ensuite **remplacé** `uuid` par `crypto.randomUUID` / `randomBytes` à partir de **5.76.2** (uuid 14 cassait le support Node 18 encore affiché par BullMQ).
+- **Pourquoi pas de force-fix ici** : une surcharge `pnpm.overrides` vers `uuid@14` ou un saut majeur de BullMQ n'a pas été validée (lockfile, worker, types). `uuid@11.1.1` serait a priori compatible avec la ligne actuelle, mais doit être régénéré avec pnpm 10.11.0, puis typecheck, tests et smoke worker **avant** fusion. Ne pas corriger à l'aveugle.
+
+Réexaminer à la prochaine mise à jour de BullMQ. Ne pas masquer l'avis dans l'audit CI.

@@ -24,6 +24,7 @@ for ((i=0;i<60;i++)); do
   sleep 2
 done
 docker exec "$name" pg_isready -U postgres -d restore >/dev/null
-age -d -i "$BACKUP_IDENTITY_FILE" "$BACKUP_FILE" | docker exec -i "$name" pg_restore -U postgres -d restore --exit-on-error --single-transaction --no-owner --no-acl
+# --clean --if-exists tolerates objects the PostGIS image already created (extensions/schemas).
+age -d -i "$BACKUP_IDENTITY_FILE" "$BACKUP_FILE" | docker exec -i "$name" pg_restore -U postgres -d restore --exit-on-error --single-transaction --no-owner --no-acl --clean --if-exists
 docker exec "$name" psql -U postgres -d restore -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM public._prisma_migrations;' -c 'SELECT PostGIS_Version();'
 printf 'Isolated restore completed. Verify business-level integrity separately.\n'

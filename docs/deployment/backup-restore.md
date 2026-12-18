@@ -4,7 +4,7 @@ Exécuter depuis le répertoire Compose sur un hôte autorisé disposant de Bash
 
 ## PostgreSQL chiffré
 
-Définir `BACKUP_DIR` (répertoire privé hors dépôt) et `BACKUP_RECIPIENT` (clé publique age). Lancer `bash scripts/backup-postgres.sh`. Le dump logique (`pg_dump -Fc`) est chiffré en flux, sans fichier SQL clair. Le fichier final `kitunga-<UTC>.dump.age` n’est publié qu’après succès du pipeline, sans écrasement.
+Définir `BACKUP_DIR` (répertoire privé hors dépôt) et `BACKUP_RECIPIENT` (clé publique age). Lancer `bash scripts/backup-postgres.sh`. Le dump logique (`pg_dump -Fc`) exclut les schémas d’image PostGIS (`tiger`, `tiger_data`, `topology`) et est chiffré en flux, sans fichier SQL clair. Le fichier final `kitunga-<UTC>.dump.age` n’est publié qu’après succès du pipeline, sans écrasement. La restauration isolée utilise `pg_restore --clean --if-exists` pour tolérer les objets déjà présents sur l’image PostGIS.
 
 Transférer ensuite le fichier chiffré vers un stockage distinct du VPS (`bash scripts/upload-backup-s3.sh`). Planifier une sauvegarde quotidienne et une sauvegarde avant chaque `migrate deploy` via le planificateur de l’hôte, sans exposer les secrets dans les journaux ni dans `set -x`. La clé privée age doit rester hors du VPS de production, sauvegardée séparément.
 

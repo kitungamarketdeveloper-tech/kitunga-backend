@@ -12,7 +12,8 @@ mkdir -p -- "$BACKUP_DIR"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 tmp=$(mktemp "$BACKUP_DIR/.kitunga-$stamp.XXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
-docker compose exec -T postgres sh -ec 'export PGPASSWORD="$POSTGRES_PASSWORD"; exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-owner --no-acl' | age -r "$BACKUP_RECIPIENT" -o "$tmp"
+# Exclude PostGIS image schemas (tiger/topology): they already exist on postgis/postgis restore targets.
+docker compose exec -T postgres sh -ec 'export PGPASSWORD="$POSTGRES_PASSWORD"; exec pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc --no-owner --no-acl --exclude-schema=tiger --exclude-schema=tiger_data --exclude-schema=topology' | age -r "$BACKUP_RECIPIENT" -o "$tmp"
 test -s "$tmp"
 final="$BACKUP_DIR/kitunga-$stamp.dump.age"
 ln -- "$tmp" "$final"

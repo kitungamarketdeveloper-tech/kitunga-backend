@@ -11,6 +11,7 @@ export type Environment = {
   deliveryTargetMinutes?: number;
   paymentWebhookSecret?: string;
   paymentProvider: 'mock' | 'disabled' | 'cinetpay' | 'flexpaie';
+  trustProxyHops: number;
 };
 
 export function validateEnvironment(env: NodeJS.ProcessEnv): Environment {
@@ -54,5 +55,8 @@ export function validateEnvironment(env: NodeJS.ProcessEnv): Environment {
   const deliveryTargetMinutes=optionalMinutes('MISSION_DELIVERY_TARGET_MINUTES');
   const paymentWebhookSecret=env.PAYMENT_WEBHOOK_SECRET?.trim()||undefined;
   if(paymentWebhookSecret&&paymentWebhookSecret.length<32)throw new Error('PAYMENT_WEBHOOK_SECRET too short');
-  return { paymentWebhookSecret,googleRoutesApiKey,pickupTargetMinutes,deliveryTargetMinutes,nodeEnv: nodeEnv as Environment['nodeEnv'], port, databaseUrl, redisUrl, corsOrigins, swaggerEnabled: swagger === 'true', logLevel: logLevel as Environment['logLevel'], paymentProvider: paymentProvider as Environment['paymentProvider'] };
+  const trustProxyRaw=env.TRUST_PROXY_HOPS?.trim()??'';
+  if(trustProxyRaw&&!/^[0-5]$/.test(trustProxyRaw))throw new Error('Invalid TRUST_PROXY_HOPS');
+  const trustProxyHops=trustProxyRaw?Number(trustProxyRaw):0;
+  return { paymentWebhookSecret,googleRoutesApiKey,pickupTargetMinutes,deliveryTargetMinutes,trustProxyHops,nodeEnv: nodeEnv as Environment['nodeEnv'], port, databaseUrl, redisUrl, corsOrigins, swaggerEnabled: swagger === 'true', logLevel: logLevel as Environment['logLevel'], paymentProvider: paymentProvider as Environment['paymentProvider'] };
 }

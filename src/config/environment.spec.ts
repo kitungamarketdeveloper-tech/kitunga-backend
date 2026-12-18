@@ -14,4 +14,14 @@ describe('Environment', () => {
     for(const raw of ['0','-1','1.5','1441','1e2']) expect(()=>validateEnvironment({...base,MISSION_PICKUP_TARGET_MINUTES:raw})).toThrow('MISSION_PICKUP_TARGET_MINUTES');
   });
   it('rejects unimplemented payment providers', () => expect(() => validateEnvironment({...base,PAYMENT_PROVIDER:'cinetpay'})).toThrow('not implemented'));
+  it('defaults trusted proxy hops to zero and accepts a bounded hop count', () => {
+    expect(validateEnvironment(base).trustProxyHops).toBe(0);
+    expect(validateEnvironment({...base,TRUST_PROXY_HOPS:'1'}).trustProxyHops).toBe(1);
+    expect(validateEnvironment({...base,TRUST_PROXY_HOPS:'5'}).trustProxyHops).toBe(5);
+  });
+  it('rejects invalid TRUST_PROXY_HOPS', () => {
+    for (const raw of ['-1','6','1.5','01','10','true','1e0']) {
+      expect(() => validateEnvironment({...base, TRUST_PROXY_HOPS: raw})).toThrow('TRUST_PROXY_HOPS');
+    }
+  });
 });

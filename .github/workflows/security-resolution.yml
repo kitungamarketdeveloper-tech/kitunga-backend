@@ -1,0 +1,51 @@
+name: Resolve security upgrade candidates
+on:
+  push:
+    branches: ['chore/security-resolution']
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve targeted stable versions
+        run: |
+          node scripts/resolve-security-candidates.mjs
+          pnpm install --lockfile-only --ignore-scripts
+          sha256sum pnpm-lock.yaml
+          sed 's/^/SEC_LOCK|/' pnpm-lock.yaml
+      - name: Audit resolved candidates
+        run: |
+          set +e
+          pnpm audit --prod --json > /tmp/prod-audit.json
+          prod_status=$?
+          pnpm audit --json > /tmp/full-audit.json
+          full_status=$?
+          set -e
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          for(const label of ['prod','full']){
+            const data=JSON.parse(fs.readFileSync('/tmp/'+label+'-audit.json','utf8'));
+            const findings=Object.values(data.advisories??{}).map(a=>({module:a.module_name,severity:a.severity,patched:a.patched_versions,vulnerable:a.vulnerable_versions,paths:a.findings?.flatMap(f=>f.paths)??[],url:a.url}));
+            console.log('SEC_AUDIT|'+JSON.stringify({label,metadata:data.metadata,findings,error:data.error??null}));
+          }
+          NODE
+          echo "Audit exit codes: production=$prod_status complete=$full_status"
+          test "$prod_status" = 0 && test "$full_status" = 0
+      - name: Export candidate lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-candidates
+          path: |
+            package.json
+            pnpm-lock.yaml
+          retention-days: 3

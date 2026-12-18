@@ -18,11 +18,11 @@ PAYMENT_PROVIDER=disabled
 TRUST_PROXY_HOPS=1
 ```
 
+Utiliser `TRUST_PROXY_HOPS=1` uniquement si toutes les requêtes passent par un proxy de confiance qui remplace les en-têtes transmis par le client. Garder `0` en accès direct. Vérifier l’adresse observée pour les limites de débit, notamment quand le serveur du backoffice relaie les requêtes sans transmettre l’IP du navigateur. Voir [la configuration du proxy](../security/auth.md).
+
 Encoder les caractères réservés dans les URL de connexion ; conserver les mots de passe bruts dans leurs variables respectives. Les valeurs ne doivent pas être commitées.
 
 Le service migrate exécute les migrations avant le démarrage de l'API et du worker. Vérifier que ce service termine avec le code 0 après chaque déploiement, puis vérifier `/api/v1/health/ready`. Les volumes `postgres_data` et `redis_data` sont persistants ; ne pas les supprimer lors d'un redéploiement. Ne pas activer Swagger sur une instance publique de production sans contrôle d'accès.
-
-Derrière le reverse proxy Dokploy, définir `TRUST_PROXY_HOPS=1` (une seule hop contrôlée) pour que `req.ip` et les limites de débit voient l'adresse client. Laisser `0` si l'API n'est pas derrière un proxy. Voir [auth.md](../security/auth.md).
 
 La configuration est un socle à valider sur un serveur réel. Sauvegardes chiffrées, restauration, tests de charge, politiques réseau et publication automatique restent à implémenter avant recette.
 

@@ -13,6 +13,12 @@ import { AdminFleetController } from '../src/modules/orders/fleet-tracking.contr
 import { FleetSummaryService } from '../src/modules/orders/fleet-summary.service';
 import { FleetTrackingService } from '../src/modules/orders/fleet-tracking.service';
 import { AuthRateLimit } from '../src/modules/auth/rate-limit.service';
+import { AdminAuthController } from '../src/modules/auth/admin-auth.controller';
+import { AdminAuthService } from '../src/modules/auth/admin-auth.service';
+import { AuthService } from '../src/modules/auth/auth.service';
+import { AUTH_CONFIG } from '../src/modules/auth/auth.config';
+import { EmailSender } from '../src/modules/auth/email.service';
+import { decryptTotp, totpAt, base32 } from '../src/modules/auth/admin-totp';
 import { DashboardController } from '../src/modules/dashboard/dashboard.controller';
 import { DashboardService } from '../src/modules/dashboard/dashboard.service';
 import { AlertsController } from '../src/modules/alerts/alerts.controller';
@@ -37,6 +43,8 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
  let app:INestApplication,db:PrismaService,jwt:JwtService;
  type Actor={id:string;sessionId:string;token:string};
  let admin:Actor,limited:Actor,noMfa:Actor;
+ const pepper=randomUUID();
+ const sendCode=jest.fn(async (_email:string,_code:string)=>undefined);
  async function actor(permissions:string[],superAdmin=false,mfa=true):Promise<Actor>{
   const user=await db.user.create({data:{phone:'+2438'+String(randomInt(0,100000000)).padStart(8,'0'),pinHash:'ci-only-unusable',role:'ADMIN',superAdmin,permissions:{create:permissions.map(permission=>({permission}))}}});
   const s=await db.session.create({data:{userId:user.id,expiresAt:new Date(Date.now()+600000),mfaVerifiedAt:mfa?new Date():null,createdAt:new Date()}});
@@ -47,8 +55,11 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
   if(url.pathname!=='/kitunga_inventory_ci'||!['localhost','127.0.0.1'].includes(url.hostname))throw new Error('Disposable local CI database required');
   const module=await Test.createTestingModule({
    imports:[JwtModule.register({secret:'ci-only-contract-test-key-not-for-production',signOptions:{algorithm:'HS256',issuer:'kitunga-backend',audience:'kitunga-apps',expiresIn:900},verifyOptions:{algorithms:['HS256'],issuer:'kitunga-backend',audience:'kitunga-apps'}})],
-   controllers:[AdminFleetController,DashboardController,AlertsController,AuditController,LedgerController,AdminRiderPayController,AdminEscrowController,DisputesController,ReconciliationController,UsersController,OwnSessionsController,SecurityRegistryController],
-   providers:[{provide:AuthRateLimit,useValue:{check:async()=>undefined}},FleetSummaryService,FleetTrackingService,PrismaService,AuthGuard,PermissionsGuard,DashboardService,AlertsService,AuditService,LedgerService,RiderPayService,EscrowService,DisputesService,ReconciliationService,UsersService]
+   controllers:[AdminAuthController,AdminFleetController,DashboardController,AlertsController,AuditController,LedgerController,AdminRiderPayController,AdminEscrowController,DisputesController,ReconciliationController,UsersController,OwnSessionsController,SecurityRegistryController],
+   providers:[
+    AdminAuthService,{provide:AuthService,useValue:{}},{provide:AUTH_CONFIG,useValue:{pepper}},
+    {provide:EmailSender,useValue:{enabled:()=>true,sendCode}},
+    {provide:AuthRateLimit,useValue:{check:async()=>undefined}},FleetSummaryService,FleetTrackingService,PrismaService,AuthGuard,PermissionsGuard,DashboardService,AlertsService,AuditService,LedgerService,RiderPayService,EscrowService,DisputesService,ReconciliationService,UsersService]
   }).compile();
   app=module.createNestApplication();
   configureApp(app,validateEnvironment({NODE_ENV:'test',DATABASE_URL:process.env.DATABASE_URL,REDIS_URL:'redis://localhost',SWAGGER_ENABLED:'false',PAYMENT_PROVIDER:'disabled'}));
@@ -60,6 +71,41 @@ const enabled=process.env.RUN_DB_INTEGRATION==='1';
  const post=(path:string,a:Actor,body:object={})=>request(app.getHttpServer()).post('/api/v1/'+path).set('Authorization','Bearer '+a.token).send(body);
  const put=(path:string,a:Actor,body:object)=>request(app.getHttpServer()).put('/api/v1/'+path).set('Authorization','Bearer '+a.token).send(body);
  function page(body:any,limit=20){expect(body).toMatchObject({items:expect.any(Array),total:expect.any(Number),page:1,limit});expect(body.items.length).toBeLessThanOrEqual(limit);expect(body.total).toBeGreaterThanOrEqual(body.items.length);}
+ it('activates an admin, consumes a single recovery code and rotates the codes after MFA setup',async()=>{
+  const {id:userId}=await actor([]);
+  const email=userId+'@example.test',password=randomUUID();
+  await db.adminIdentity.create({data:{userId,email,firstName:'Admin',lastName:'Test'}});
+  const auth=(path:string,body:object={})=>request(app.getHttpServer())
+   .post('/api/v1/auth/admin/'+path).send({email,...body});
+  async function enroll(ticket:string,purpose:'ACTIVATION'|'MFA_RESET'){
+   const setup=await auth('activation/mfa/setup',{ticket}).expect(200);
+   const row=await db.adminChallenge.findUniqueOrThrow({where:{userId_purpose:{userId,purpose}}});
+   const secret=decryptTotp(row.setupEncrypted!,pepper,userId);
+   expect(setup.body.secret).toBe(base32(secret));
+   const code=totpAt(secret,BigInt(Math.floor(Date.now()/30000)));
+   const result=await auth('activation/complete',{ticket,password,code}).expect(200);
+   expect(result.headers['cache-control']).toContain('no-store');
+   const codes:string[]=result.body.recoveryCodes;
+   expect(codes).toHaveLength(10);
+   expect(new Set(codes).size).toBe(10);
+   expect(await db.adminRecoveryCode.count({where:{userId,usedAt:null}})).toBe(10);
+   return codes;
+  }
+  await auth('activation/request').expect(202);
+  const verified=await auth('activation/verify',{code:sendCode.mock.calls[0][1]}).expect(200);
+  const codes=await enroll(verified.body.ticket,'ACTIVATION');
+  const session=await db.session.create({data:{userId,createdAt:new Date(),expiresAt:new Date(Date.now()+600000),mfaVerifiedAt:new Date()}});
+  const recover=(code:string)=>auth('mfa/recovery',{password,code});
+  await auth('mfa/recovery',{password:randomUUID(),code:codes[0]}).expect(401);
+  const recovered=await recover(codes[0].toLowerCase()).expect(200);
+  expect(recovered.headers['cache-control']).toContain('no-store');
+  expect(recovered.body).toEqual({ticket:expect.any(String),expiresIn:300});
+  expect((await db.session.findUniqueOrThrow({where:{id:session.id}})).revokedAt).not.toBeNull();
+  await recover(codes[0]).expect(401);
+  await enroll(recovered.body.ticket,'MFA_RESET');
+  await recover(codes[1]).expect(401);
+  await auth('activation/mfa/setup',{ticket:recovered.body.ticket}).expect(401);
+ },30000);
  it('rejects unauthenticated and non-MFA administrators, isolates dashboard by permission',async()=>{
   await get('dashboard?days=7').expect(401);
   await get('dashboard?days=7',noMfa).expect(401);

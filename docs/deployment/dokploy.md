@@ -21,7 +21,7 @@ Encoder les caractères réservés dans les URL de connexion ; conserver les mot
 
 Le service migrate exécute les migrations avant le démarrage de l'API et du worker. Vérifier que ce service termine avec le code 0 après chaque déploiement, puis vérifier `/api/v1/health/ready`. Les volumes `postgres_data` et `redis_data` sont persistants ; ne pas les supprimer lors d'un redéploiement. Ne pas activer Swagger sur une instance publique de production sans contrôle d'accès.
 
-La configuration est un socle à valider sur un serveur réel. Sauvegardes chiffrées, restauration, tests de charge, politiques réseau et publication automatique restent à implémenter avant recette.
+La configuration est un socle à valider sur un serveur réel. Les procédures de [sauvegarde et restauration](backup-restore.md), de [rollback d’image](rollback.md) et les [portes de recette](release-gates.md) sont rédigées ; les essais sur VPS réel, clés age et bucket Contabo de secours restent des blocages externes. Tests de charge, politiques réseau et publication automatique restent à implémenter avant recette.
 
 Pour l'authentification Admin, définir EMAIL_PROVIDER=resend, RESEND_API_KEY et EMAIL_FROM (expéditeur sur domaine vérifié). Laisser disabled si non configuré. Voir [Admin Auth](../security/admin-auth.md) pour le bootstrap et TOTP. Ne jamais publier les clés.
 
@@ -39,7 +39,7 @@ Utiliser `.env.production.example` comme liste de variables, sans déposer le fi
 | migrate | Aucun | Exécution unique |
 
 ### Contrôles et bootstrap
-Après les migrations : vérifier `GET /api/v1/health/live`, `GET /api/v1/health/ready`, puis l'état healthy du worker. Le heartbeat vérifie l'accès à Redis/BullMQ et PostgreSQL ; il ne garantit pas chaque traitement métier. Le backend n'est pas prêt à recevoir des paiements commerciaux : conserver PAYMENT_PROVIDER=disabled.
+Après les migrations : vérifier `GET /api/v1/health/live` (processus vivant) et `GET /api/v1/health/ready` (PostgreSQL/PostGIS + Redis), puis l'état healthy du worker. Le heartbeat vérifie l'accès à Redis/BullMQ et PostgreSQL ; il ne garantit pas chaque traitement métier. Le backend n'est pas prêt à recevoir des paiements commerciaux : **conserver `PAYMENT_PROVIDER=disabled`**. Ne pas activer mock, CinetPay ni FlexPaie sur cette instance.
 
 Exécuter une seule fois dans le conteneur API (variables ponctuelles, pas dans Git) :
 ```sh
@@ -50,5 +50,9 @@ Les variables doivent être préalablement définies dans le terminal autorisé.
 ### Stockage et prestataires
 Contabo S3 : STORAGE_PROVIDER=s3, S3_ENDPOINT=https://<endpoint régional>, S3_REGION, S3_TENANT_ID, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_MEDIA_BUCKET et S3_KYC_BUCKET distincts, privés et préexistants. Le tenant ID est exigé pour la configuration ; vérifier les politiques Contabo côté fournisseur. Les URL signées doivent être accessibles en HTTPS aux clients. Vérifier import, WebP et accès KYC privé. Les modes disabled permettent une recette d'infrastructure sans envoyer de SMS, e-mails ou paiements. Ils ne permettent pas la recette des fonctionnalités correspondantes.
 
-### Sauvegardes et restauration
-Sauvegarder PostgreSQL avec pg_dump avant chaque migration en production, chiffrer et transférer vers un espace de sauvegarde distinct. Vérifier la restauration sur une base isolée, inclure les objets S3 et les politiques de rétention. Conserver les secrets séparément, ne pas supprimer les volumes lors d'un rollback. Une migration n'est pas automatiquement réversible ; tester la compatibilité avant de revenir à une image ancienne. Ne jamais exécuter docker compose down -v sur la production (réservé à la CI jetable).
+### Sauvegardes, restauration et rollback
+Suivre [backup-restore](backup-restore.md) : `scripts/backup-postgres.sh` (dump `pg_dump -Fc` chiffré age), `scripts/upload-backup-s3.sh` vers un bucket Contabo **distinct** des médias/KYC, `scripts/retain-backups.sh` (14 jours locaux), drill isolé `scripts/check-postgres-restore.sh`. Les variables `BACKUP_*` sont d’hôte uniquement ; voir les commentaires de `.env.production.example`. Sauvegarder aussi les objets S3 (médias et KYC) vers des buckets de secours distincts.
+
+Suivre [rollback](rollback.md) pour revenir à une image Dokploy précédente. Conserver les volumes `postgres_data` et `redis_data`. **Ne jamais exécuter `docker compose down -v` sur la production** (réservé à la CI jetable). Une migration Prisma n’est pas automatiquement réversible ; tester la compatibilité applicative avant de redéployer un SHA ancien. Redis AOF + balayages worker reprennent après redémarrage ; ne pas vider Redis pour « nettoyer ».
+
+Healthchecks après chaque déploiement ou rollback : `/api/v1/health/live`, `/api/v1/health/ready`, worker `healthy`. Preuves de recette : [release-gates](release-gates.md).

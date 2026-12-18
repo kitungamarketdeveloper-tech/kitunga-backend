@@ -35,7 +35,7 @@ Les tests HTTP utilisent des dépendances simulées. Le contrôle réel des serv
 
 ## Dokploy
 
-Voir [guide de déploiement](docs/deployment/dokploy.md). Ne pas utiliser les identifiants d'exemple en production. Le mode paiement simulé est interdit en production ; aucun connecteur réel n'existe encore.
+Voir [guide de déploiement](docs/deployment/dokploy.md), [sauvegarde et restauration](docs/deployment/backup-restore.md), [rollback](docs/deployment/rollback.md) et [portes de recette](docs/deployment/release-gates.md). Ne pas utiliser les identifiants d'exemple en production. Conserver `PAYMENT_PROVIDER=disabled`. Le mode paiement simulé est interdit en production ; aucun connecteur réel n'existe encore. Suivi Lot B : [PROJECT_PROGRESS.md](PROJECT_PROGRESS.md).
 
 ## Transition alpha.10
 

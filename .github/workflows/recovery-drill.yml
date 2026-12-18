@@ -1,0 +1,58 @@
+name: PostgreSQL recovery drill
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y age
+      - name: Validate scripts
+        run: bash -n scripts/backup-postgres.sh scripts/check-postgres-restore.sh scripts/upload-backup-s3.sh scripts/retain-backups.sh
+      - name: Prune local backups past retention
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir="$RUNNER_TEMP/kitunga-retention"
+          mkdir -p "$dir"
+          touch -d '20 days ago' "$dir/kitunga-old.dump.age"
+          touch "$dir/kitunga-new.dump.age"
+          echo leftover > "$dir/notes.txt"
+          BACKUP_DIR="$dir" BACKUP_RETENTION_DAYS=14 bash scripts/retain-backups.sh
+          test ! -e "$dir/kitunga-old.dump.age"
+          test -f "$dir/kitunga-new.dump.age"
+          test -f "$dir/notes.txt"
+      - name: Restore encrypted synthetic database
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+          export REDIS_PASSWORD="$(openssl rand -hex 24)"
+          export AUTH_JWT_SECRET="$(openssl rand -hex 32)"
+          export AUTH_PEPPER="$(openssl rand -hex 32)"
+          export DATABASE_URL="postgresql://kitunga:$POSTGRES_PASSWORD@postgres:5432/kitunga"
+          export REDIS_URL="redis://:$REDIS_PASSWORD@redis:6379"
+          export BACKUP_DIR="$RUNNER_TEMP/kitunga-backup"
+          export BACKUP_IDENTITY_FILE="$RUNNER_TEMP/kitunga-age-key"
+          trap 'docker compose down -v; rm -rf "$BACKUP_DIR" "$BACKUP_IDENTITY_FILE"' EXIT
+          docker compose up -d --wait postgres
+          docker compose exec -T postgres psql -U kitunga -d kitunga -v ON_ERROR_STOP=1 -c 'CREATE TABLE public._prisma_migrations (id text PRIMARY KEY); INSERT INTO public._prisma_migrations VALUES (chr(115));'
+          age-keygen -o "$BACKUP_IDENTITY_FILE"
+          export BACKUP_RECIPIENT="$(age-keygen -y "$BACKUP_IDENTITY_FILE")"
+          bash scripts/backup-postgres.sh
+          export BACKUP_FILE="$(find "$BACKUP_DIR" -name '*.dump.age' -type f)"
+          export RESTORE_CONFIRM=ISOLATED_RESTORE_ONLY
+          bash scripts/check-postgres-restore.sh
+          cp "$BACKUP_FILE" "$BACKUP_DIR/corrupt.age"
+          truncate -s 64 "$BACKUP_DIR/corrupt.age"
+          if BACKUP_FILE="$BACKUP_DIR/corrupt.age" bash scripts/check-postgres-restore.sh; then
+            echo "Corrupt backup unexpectedly restored"; exit 1
+          fi

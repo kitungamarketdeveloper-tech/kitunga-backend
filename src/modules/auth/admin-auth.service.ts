@@ -9,10 +9,10 @@ import { AuthService } from './auth.service';
 import { AuthRateLimit } from './rate-limit.service';
 import { sessionContext } from './session.policy';
 import { EmailSender } from './email.service';
-import { adminEligible,adminScope,adminPasswordScope,type AdminPurpose } from './admin-auth.policy';
+import { adminEligible,adminScope,adminPasswordScope,adminRecoveryScope,adminSetupPurpose,adminCanRecoverMfa,newRecoveryCodes,findMatchingRecoveryHash,normalizeRecoveryCode,type AdminPurpose } from './admin-auth.policy';
 import { acceptedTotpStep,base32,decryptTotp,encryptTotp,newTotpSecret } from './admin-totp';
 import { recoveryState } from './market-auth.policy';
-import type { AdminTicketDto,AdminResetDto,AdminActivationDto,AdminMfaDto,ProvisionAdminDto } from './admin-auth.dto';
+import type { AdminTicketDto,AdminResetDto,AdminActivationDto,AdminMfaDto,AdminMfaRecoveryDto,ProvisionAdminDto } from './admin-auth.dto';
 const minutes=(n:number)=>new Date(Date.now()+n*60000);
 const invalid=()=>new UnauthorizedException('Identifiants invalides ou expirés');
 const locked=()=>new HttpException('Compte temporairement verrouillé',429);
@@ -80,30 +80,63 @@ export class AdminAuthService {
  async setup(dto:AdminTicketDto,ip:string){
   await this.limit('setup',dto.email,ip,5);
   return this.locked(async tx=>{
-   const a=await this.account(tx,dto.email);if(!a||!adminEligible(a,'ACTIVATION'))throw invalid();
-   const row=await this.ticket(tx,a.userId,'ACTIVATION',dto.ticket);
+   const a=await this.account(tx,dto.email);const purpose=adminSetupPurpose(a);if(!a||!purpose)throw invalid();
+   const row=await this.ticket(tx,a.userId,purpose,dto.ticket);
    const secret=row.setupEncrypted?decryptTotp(row.setupEncrypted,this.cfg.pepper,a.userId):newTotpSecret();
-   if(!row.setupEncrypted)await tx.adminChallenge.update({where:{userId_purpose:{userId:a.userId,purpose:'ACTIVATION'}},data:{setupEncrypted:encryptTotp(secret,this.cfg.pepper,a.userId)}});
+   if(!row.setupEncrypted)await tx.adminChallenge.update({where:{userId_purpose:{userId:a.userId,purpose}},data:{setupEncrypted:encryptTotp(secret,this.cfg.pepper,a.userId)}});
    const encoded=base32(secret);
    return {secret:encoded,uri:'otpauth://totp/'+encodeURIComponent('Kitunga Admin:'+a.email)+'?secret='+encoded+'&issuer='+encodeURIComponent('Kitunga Admin')+'&algorithm=SHA1&digits=6&period=30'};
   });
  }
  async activate(dto:AdminActivationDto,ip:string){
   await this.limit('activate',dto.email,ip,5);
-  const candidate=await this.account(this.db,dto.email);if(!candidate||!adminEligible(candidate,'ACTIVATION'))throw invalid();
-  await this.ticket(this.db,candidate.userId,'ACTIVATION',dto.ticket);
-  const passwordHash=await this.passwordHash(candidate.userId,dto.password);
+  const candidate=await this.account(this.db,dto.email);const purpose=adminSetupPurpose(candidate);if(!candidate||!purpose)throw invalid();
+  await this.ticket(this.db,candidate.userId,purpose,dto.ticket);
+  const passwordHash=purpose==='ACTIVATION'?await this.passwordHash(candidate.userId,dto.password):null;
+  const codes=newRecoveryCodes();
   const result=await this.locked(async tx=>{
-   const a=await this.account(tx,dto.email);if(!a||a.userId!==candidate.userId||!adminEligible(a,'ACTIVATION'))throw invalid();
-   const row=await this.ticket(tx,a.userId,'ACTIVATION',dto.ticket);if(!row.setupEncrypted)throw invalid();
+   const a=await this.account(tx,dto.email);if(!a||a.userId!==candidate.userId||adminSetupPurpose(a)!==purpose)throw invalid();
+   const row=await this.ticket(tx,a.userId,purpose,dto.ticket);if(!row.setupEncrypted)throw invalid();
    const step=acceptedTotpStep(decryptTotp(row.setupEncrypted,this.cfg.pepper,a.userId),dto.code,new Date(),null);
-   if(step===null){const attempts=row.attempts+1;await tx.adminChallenge.update({where:{userId_purpose:{userId:a.userId,purpose:'ACTIVATION'}},data:{attempts,lockedUntil:attempts>=5?minutes(15):null}});return false;}
-   await tx.user.update({where:{id:a.userId},data:{passwordHash}});
-   await tx.adminIdentity.update({where:{userId:a.userId},data:{activatedAt:new Date(),totpEncrypted:row.setupEncrypted,lastTotpStep:step}});
+   if(step===null){const attempts=row.attempts+1;await tx.adminChallenge.update({where:{userId_purpose:{userId:a.userId,purpose}},data:{attempts,lockedUntil:attempts>=5?minutes(15):null}});return false;}
+   if(purpose==='ACTIVATION'){
+    if(!passwordHash)throw invalid();
+    await tx.user.update({where:{id:a.userId},data:{passwordHash}});
+    await tx.adminIdentity.update({where:{userId:a.userId},data:{activatedAt:new Date(),totpEncrypted:row.setupEncrypted,lastTotpStep:step}});
+   }else{
+    if(!a.user.passwordHash||!await argon2.verify(a.user.passwordHash,this.hash(adminPasswordScope(a.userId),dto.password)))return false;
+    await tx.adminIdentity.update({where:{userId:a.userId},data:{totpEncrypted:row.setupEncrypted,lastTotpStep:step}});
+   }
+   await tx.adminRecoveryCode.deleteMany({where:{userId:a.userId,usedAt:null}});
+   await tx.adminRecoveryCode.createMany({data:codes.map(code=>({userId:a.userId,codeHash:this.hash(adminRecoveryScope(a.userId),code)}))});
    await tx.adminChallenge.deleteMany({where:{userId:a.userId}});
    await tx.session.updateMany({where:{userId:a.userId,revokedAt:null},data:{revokedAt:new Date()}});
-   await tx.accessAudit.create({data:{actorId:a.userId,targetId:a.userId,action:'ADMIN_ACTIVATED',details:{mfa:'TOTP'}}});return true;
+   await tx.accessAudit.create({data:{actorId:a.userId,targetId:a.userId,action:purpose==='ACTIVATION'?'ADMIN_ACTIVATED':'ADMIN_MFA_REENROLLED',details:{mfa:'TOTP',recoveryCodes:codes.length}}});
+   return true;
   });if(!result)throw invalid();
+  return {recoveryCodes:codes};
+ }
+ async recoverMfa(dto:AdminMfaRecoveryDto,ip:string){
+  await this.limit('mfa-recovery',dto.email,ip);
+  const ticket=newSecret();
+  const result=await this.locked(async tx=>{
+   const a=await this.account(tx,dto.email);
+   if(!a||!adminCanRecoverMfa(a)||!a.user.passwordHash)return 'invalid';
+   if(!await argon2.verify(a.user.passwordHash,this.hash(adminPasswordScope(a.userId),dto.password)))return 'invalid';
+   const unused=await tx.adminRecoveryCode.findMany({where:{userId:a.userId,usedAt:null}});
+   const match=findMatchingRecoveryHash(unused.map(row=>row.codeHash),this.hash(adminRecoveryScope(a.userId),normalizeRecoveryCode(dto.code)));
+   const consumed=match?unused.find(row=>row.codeHash===match):undefined;
+   if(!consumed)return 'invalid';
+   await tx.adminRecoveryCode.update({where:{id:consumed.id},data:{usedAt:new Date()}});
+   await tx.adminIdentity.update({where:{userId:a.userId},data:{totpEncrypted:null,lastTotpStep:null}});
+   await tx.adminChallenge.deleteMany({where:{userId:a.userId}});
+   const purpose:'MFA_RESET'='MFA_RESET',data={otpHash:null,expiresAt:minutes(5),attempts:0,lockedUntil:null,ticketHash:this.hash(adminScope(a.userId,purpose,'ticket'),ticket),ticketExpiresAt:minutes(5),setupEncrypted:null};
+   await tx.adminChallenge.create({data:{userId:a.userId,purpose,...data}});
+   await tx.session.updateMany({where:{userId:a.userId,revokedAt:null},data:{revokedAt:new Date()}});
+   await tx.accessAudit.create({data:{actorId:a.userId,targetId:a.userId,action:'ADMIN_MFA_RECOVERY',details:{method:'RECOVERY_CODE'}}});
+   return 'ok';
+  });
+  if(result!=='ok')throw invalid();return {ticket,expiresIn:300};
  }
  async login(email:string,password:string,ip:string,agent?:string){
   await this.limit('login',email,ip);

@@ -10,9 +10,12 @@ export abstract class PaymentProvider{
  abstract check(paymentId:string,providerReference:string|null):Promise<ProviderResult>;
  abstract verifyNotification(envelope:WebhookEnvelope,signature?:string):boolean;
 }
-// No simulated success endpoint. The local mock stays pending; tests inject
-// a deterministic provider. Real adapters must implement authenticated status
-// verification and native webhook validation before enabling live traffic.
+// Domain isolation only. The local mock stays PENDING and never fabricates
+// SUCCESS over HTTP. CinetPay/FlexPaie remain boot-rejected in
+// validateEnvironment until a native adapter (see providers/native-provider.ts)
+// is homologated in sandbox — start, authenticated check, native
+// verifyNotification — and escrow activation is signed off.
+// Do not implement constructor stubs or guessed PSP signatures here.
 @Injectable()
 export class ConfiguredPaymentProvider extends PaymentProvider{
  readonly name:string;
